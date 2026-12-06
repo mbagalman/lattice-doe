@@ -1,5 +1,6 @@
 # Lattice DOE
 
+[![CI](https://github.com/mbagalman/lattice-doe/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/mbagalman/lattice-doe/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/lattice-doe)](https://pypi.org/project/lattice-doe/)
 
 ## Stop Guessing Your Way Through Experimental Design
