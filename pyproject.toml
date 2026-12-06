@@ -1,6 +1,6 @@
 [project]
 name = "lattice-doe"
-version = "0.1.1"
+version = "0.1.2"
 description = "Lattice DOE: power-assured optimal experimental designs for linear and GLM models."
 readme = "README.md"
 license = "MIT"
