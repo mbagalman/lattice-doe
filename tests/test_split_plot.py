@@ -3070,3 +3070,67 @@ class TestSR19ScanIncludesMinimum:
             -1,
         ))
         assert user_min in scanned
+
+
+class TestPowerCurveByWpDfDefault:
+    """power_curve_by_wp must agree with find_optimal_design's df default.
+
+    Without ``design_opts.split_plot`` it used to fall back to
+    ``df_method="sp_only"``, giving a whole-plot contrast the sub-plot
+    denominator df and overstating its power relative to the design search
+    (which uses the SplitPlotOptions default, "auto").
+    """
+
+    FORMULA = "~ 1 + Oven + Time + Hydration"
+    FACTORS = {"Oven": (200.0, 250.0), "Time": (25.0, 45.0), "Hydration": (65.0, 80.0)}
+
+    def _curve(self, split_plot=None):
+        from lattice_doe.contrasts import contrast_from_scenarios
+
+        mid = {"Oven": 225.0, "Time": 35.0, "Hydration": 72.5}
+        L, delta = contrast_from_scenarios(
+            self.FORMULA, self.FACTORS, dict(mid, Oven=200.0), dict(mid, Oven=250.0), sesoi=2.0
+        )
+        cfg = PowerContrastConfig(L=L, delta=delta, power=0.80, sigma=1.0, max_n=60)
+        opts = DesignOptions(candidate_points=120, starts=2, random_state=3, split_plot=split_plot)
+        return power_curve_by_wp(
+            self.FORMULA,
+            self.FACTORS,
+            cfg,
+            subplots_per_wp=3,
+            htc_factors=["Oven"],
+            eta=1.0,
+            wp_range=(8, 12),
+            wp_points=3,
+            design_opts=opts,
+        )
+
+    def _sp(self, df_method):
+        return SplitPlotOptions(
+            htc_factors=["Oven"], n_whole_plots=8, subplots_per_wp=3, eta=1.0, df_method=df_method
+        )
+
+    def test_default_matches_explicit_auto(self):
+        default = self._curve()
+        auto = self._curve(self._sp("auto"))
+        np.testing.assert_allclose(default["power"], auto["power"], rtol=0, atol=1e-12)
+
+    def test_default_is_not_the_anticonservative_sp_only(self):
+        default = self._curve()
+        sp_only = self._curve(self._sp("sp_only"))
+        # Same designs, same lambda; only the denominator df differs.
+        np.testing.assert_allclose(
+            default["noncentrality_lambda"], sp_only["noncentrality_lambda"], rtol=1e-9
+        )
+        assert (default["power"] < sp_only["power"] - 0.01).all()
+
+    def test_whole_plot_contrast_uses_whole_plot_df(self):
+        from scipy.stats import f as f_dist
+        from scipy.stats import ncf
+
+        row = self._curve().iloc[-1]
+        n_wp = int(row["n_wp"])
+        # One two-level whole-plot factor: WP error df = n_wp - 2.
+        f_crit = f_dist.isf(0.05, 1, n_wp - 2)
+        expected = 1.0 - ncf.cdf(f_crit, 1, n_wp - 2, row["noncentrality_lambda"])
+        assert row["power"] == pytest.approx(expected, abs=1e-9)
