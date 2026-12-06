@@ -163,12 +163,10 @@ The four core runtime dependencies â€” `numpy`, `pandas`, `scipy`, and `patsy` â
 
 #### 2.2 Installing the core package
 
-The package is installed from source using pip's editable install mode, which means Python reads the source files directly from the repository rather than copying them into your site-packages directory. This makes it straightforward to update by pulling new commits without reinstalling.
-
-From the repository root:
+Lattice DOE is published on PyPI as `lattice-doe`:
 
 ```bash
-pip install -e .
+pip install lattice-doe
 ```
 
 This installs the core package with its four required dependencies and registers two command-line entry points:
@@ -181,7 +179,15 @@ If you are setting up a fresh environment, a virtual environment is strongly rec
 ```bash
 python -m venv .venv
 source .venv/bin/activate   # on Windows: .venv\Scripts\activate
-pip install -e .
+pip install lattice-doe
+```
+
+To work on the package itself, or to run unreleased changes, clone the repository and install it in editable mode instead. Python then reads the source files directly from the checkout, so pulling new commits updates the package without reinstalling:
+
+```bash
+git clone https://github.com/mbagalman/lattice-doe.git
+cd lattice-doe
+pip install -e ".[all]"
 ```
 
 ---
@@ -191,7 +197,7 @@ pip install -e .
 The package uses pip extras groups to keep the core install lightweight. Install only the extras you actually need for your workflow. Each extra is independent; you can combine them in a single install command.
 
 ```bash
-pip install -e ".[extra1,extra2,...]"
+pip install "lattice-doe[extra1,extra2,...]"
 ```
 
 | Extra | What it adds | Install when |
@@ -211,25 +217,25 @@ pip install -e ".[extra1,extra2,...]"
 
 ```bash
 # Core Python API only (no extras needed for scripting)
-pip install -e .
+pip install lattice-doe
 
 # Python API + plots + HTML reports
-pip install -e ".[viz,report]"
+pip install "lattice-doe[viz,report]"
 
 # CLI-driven workflows
-pip install -e ".[cli,extras]"
+pip install "lattice-doe[cli,extras]"
 
 # Full Streamlit deployment
-pip install -e ".[app,report,extras]"
+pip install "lattice-doe[app,report,extras]"
 
 # Jupyter notebook exploration
-pip install -e ".[viz,widgets]"
+pip install "lattice-doe[viz,widgets]"
 
 # Google Sheets integration
-pip install -e ".[sheets]"
+pip install "lattice-doe[sheets]"
 
 # Everything
-pip install -e ".[all]"
+pip install "lattice-doe[all]"
 ```
 
 > **PDF export note.** The `weasyprint` library in `[report-pdf]` requires system-level libraries (cairo and pango) that are not installed by pip. On Ubuntu/Debian: `sudo apt-get install libcairo2 libpango-1.0-0 libpangocairo-1.0-0`. On macOS with Homebrew: `brew install cairo pango`. On Windows, see the WeasyPrint documentation. If you only need shareable output, the HTML format from `[report]` requires no system dependencies and can be opened in any browser.
@@ -2005,7 +2011,7 @@ The optional keyword arguments on `find_optimal_design` that earlier chapters sk
 | Argument | Type | Description |
 |----------|------|-------------|
 | `export_diagnostics_to` | `str` or `None` | Path prefix; if provided, writes diagnostic HTML and CSV files alongside the result. |
-| `export_report_to` | `str` or `None` | Path prefix; if provided, writes a self-contained HTML (or PDF) report. Requires `pip install -e "[report]"`. A write failure does not stop the design result from being returned. |
+| `export_report_to` | `str` or `None` | Path prefix; if provided, writes a self-contained HTML (or PDF) report. Requires `pip install "lattice-doe[report]"`. A write failure does not stop the design result from being returned. |
 | `on_progress` | `callable` or `ProgressReporter` or `None` | Unified progress interface: receives structured `ProgressEvent` updates (phases, pre-build busy signals, power, elapsed) throughout the run; supports throttling and cancellation, and works on both design functions (see Section 8.4). |
 | `progress_callback` | `callable` or `None` | **Legacy.** Called with the intermediate `report` dict after each completed binary-search iteration; single-response only, no phases or cancellation. Prefer `on_progress` (see Section 8.4). |
 
@@ -2476,7 +2482,7 @@ The CLI is the right tool when you want design generation to be a **reproducible
 The CLI requires PyYAML, which is bundled in the `cli` extras group:
 
 ```bash
-pip install -e ".[cli]"
+pip install "lattice-doe[cli]"
 ```
 
 After installation, the `lattice` entry point is available in your shell:
@@ -2605,7 +2611,7 @@ The output directory is created automatically if it does not exist.
 # Write an Excel workbook alongside the CSVs
 lattice --config polymer.yml --out ./output/polymer --excel
 
-# Write a self-contained HTML report (requires pip install -e "[report]")
+# Write a self-contained HTML report (requires pip install "lattice-doe[report]")
 lattice --config polymer.yml --out ./output/polymer --html-report
 
 # Print a compact robustness summary after the design (single-response only)
@@ -3262,7 +3268,7 @@ The Excel interface lets a team member who works entirely in spreadsheets config
 The Excel interface requires `openpyxl` for reading and writing `.xlsx` files:
 
 ```bash
-pip install -e ".[extras]"
+pip install "lattice-doe[extras]"
 ```
 
 The `extras` group includes `openpyxl`, `xlsxwriter`, and the Google Sheets dependencies. If you only need Excel, `pip install openpyxl` also works.
@@ -3654,10 +3660,10 @@ The Google Sheets interface works like the Excel interface (Chapter 11) in its s
 The Sheets interface requires `gspread` and `google-auth`:
 
 ```bash
-pip install -e ".[sheets]"
+pip install "lattice-doe[sheets]"
 ```
 
-The `sheets` extras group installs `gspread` and its Google authentication dependencies. If you use the combined `extras` group (`pip install -e ".[extras]"`), Sheets support is included.
+The `sheets` extras group installs `gspread` and its Google authentication dependencies. If you use the combined `extras` group (`pip install "lattice-doe[extras]"`), Sheets support is included.
 
 ---
 

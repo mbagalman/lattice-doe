@@ -4,14 +4,12 @@ This guide gets you from install to a working powered design quickly.
 
 ## 1) Install
 
-From the project root:
-
 ```bash
 # Core package
-pip install -e .
+pip install lattice-doe
 
 # Optional: CLI YAML support
-pip install -e ".[cli]"
+pip install "lattice-doe[cli]"
 ```
 
 ## 2) Python quick start (contrast mode)
@@ -92,7 +90,7 @@ After running a design you can generate a self-contained HTML file — no intern
 
 ```bash
 # Install the report extra first
-pip install -e ".[report]"
+pip install "lattice-doe[report]"
 ```
 
 ```python
@@ -107,7 +105,7 @@ generate_report(
 )
 ```
 
-The report includes the configuration summary, power metrics, design table, diagnostics, and an embedded power-curve figure. For PDF output, change the extension to `.pdf` (requires `pip install -e ".[report-pdf]"`). See [Shareable Reports](../README.md#shareable-reports) in the main README for all options.
+The report includes the configuration summary, power metrics, design table, diagnostics, and an embedded power-curve figure. For PDF output, change the extension to `.pdf` (requires `pip install "lattice-doe[report-pdf]"`). See [Shareable Reports](../README.md#shareable-reports) in the main README for all options.
 
 ## 5) Streamlit web UI
 

@@ -156,7 +156,7 @@ Recommendations:
 ## 7) Generate a shareable HTML report for a team member
 
 ```bash
-pip install -e ".[report]"
+pip install "lattice-doe[report]"
 ```
 
 ```python
@@ -182,7 +182,7 @@ result = find_optimal_design(
 )
 ```
 
-For PDF output, change the extension to `.pdf` (requires `pip install -e ".[report-pdf]"`):
+For PDF output, change the extension to `.pdf` (requires `pip install "lattice-doe[report-pdf]"`):
 
 ```python
 generate_report(..., output_path="./reports/my_design_report.pdf")
@@ -190,7 +190,7 @@ generate_report(..., output_path="./reports/my_design_report.pdf")
 
 ## 8) Interactive Plotly power charts
 
-Requires `pip install -e ".[viz]"` (includes `plotly>=5.0`).
+Requires `pip install "lattice-doe[viz]"` (includes `plotly>=5.0`).
 
 ### Power vs. sample size — two-panel interactive figure
 

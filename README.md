@@ -109,7 +109,7 @@ Most tools optimise for theoretical purity. This one optimises for practical con
 
 ## What Comes Next
 
-Below you'll find full documentation, examples, and implementation details. If you're here to go deep, keep reading. If you're here because your last experiment was a mess, start with the [Quick Start Guide](docs/quickstart.md).
+Below you'll find full documentation, examples, and implementation details. If you're here to go deep, keep reading. If you're here because your last experiment was a mess, start with the [Quick Start Guide](https://github.com/mbagalman/lattice-doe/blob/master/docs/quickstart.md).
 
 ---
 
@@ -132,16 +132,16 @@ The package automatically searches for the minimum sample size `n` that achieves
 - **D-optimality** — maximises `det(X'X)`; preferred when precise coefficient estimation is the primary goal.
 - **A-optimality** — minimises `trace((X'X)⁻¹)`; equalises coefficient-estimate variances.
 
-New here? Start with the 10-minute guide: [Quick Start Guide](docs/quickstart.md).  
-Looking for task-oriented examples? See [Recipes](docs/recipes.md).
+New here? Start with the 10-minute guide: [Quick Start Guide](https://github.com/mbagalman/lattice-doe/blob/master/docs/quickstart.md).  
+Looking for task-oriented examples? See [Recipes](https://github.com/mbagalman/lattice-doe/blob/master/docs/recipes.md).
 
 ---
 
 ## Table of Contents
 
 - [Installation](#installation)
-- [Quick Start Guide (10 minutes)](docs/quickstart.md)
-- [Recipes](docs/recipes.md)
+- [Quick Start Guide (10 minutes)](https://github.com/mbagalman/lattice-doe/blob/master/docs/quickstart.md)
+- [Recipes](https://github.com/mbagalman/lattice-doe/blob/master/docs/recipes.md)
 - [Quick Start — Python API](#quick-start--python-api)
 - [Quick Start — CLI](#quick-start--cli)
 - [Streamlit Web UI](#streamlit-web-ui)
@@ -169,32 +169,34 @@ Requires Python ≥ 3.10.
 If you just want the core optimizer, install that. If you want YAML, plots, reports, or the app, add the extras you actually need.
 
 ```bash
-# Core install (from source)
-pip install -e .
+# Core install
+pip install lattice-doe
 
 # With CLI support (YAML configs)
-pip install -e ".[cli]"
+pip install "lattice-doe[cli]"
 
 # With visualization (power curve plots — matplotlib + plotly)
-pip install -e ".[viz]"
+pip install "lattice-doe[viz]"
 
 # With Streamlit web UI (interactive frontend)
-pip install -e ".[app]"
+pip install "lattice-doe[app]"
 
 # With shareable HTML report generation (Jinja2 + Pillow)
-pip install -e ".[report]"
+pip install "lattice-doe[report]"
 
 # With PDF export support (requires system-level weasyprint dependencies)
-pip install -e ".[report-pdf]"
+pip install "lattice-doe[report-pdf]"
 
 # With progress bars and Excel export
-pip install -e ".[extras]"
+pip install "lattice-doe[extras]"
 
 # Everything at once
-pip install -e ".[all]"
+pip install "lattice-doe[all]"
 ```
 
 **Core dependencies:** `numpy`, `scipy`, `pandas`, `patsy`
+
+To work from a source checkout instead (for development or unreleased changes), clone the repository and use an editable install: `pip install -e ".[all]"`. See [CONTRIBUTING.md](https://github.com/mbagalman/lattice-doe/blob/master/CONTRIBUTING.md) for the full development setup.
 
 ---
 
@@ -299,7 +301,7 @@ result = find_optimal_design(formula, factors, power_cfg, opts)
 
 If you would rather keep the logic in a config file and the outputs on disk, the CLI is the cleaner option.
 
-Install with `pip install -e ".[cli]"` for YAML support, then run:
+Install with `pip install "lattice-doe[cli]"` for YAML support, then run:
 
 ```bash
 # Generate a starter config (no installation of PyYAML needed for this step)
@@ -409,7 +411,7 @@ docker run -p 8501:8501 lattice-doe
 3. Select your repository and set **Main file path** to `lattice_doe/app/app.py`.
 4. Click **Deploy** — no secrets or environment variables required.
 
-For a full walkthrough see [Quick Start Guide § 5](docs/quickstart.md#5-streamlit-web-ui).
+For a full walkthrough see [Quick Start Guide § 5](https://github.com/mbagalman/lattice-doe/blob/master/docs/quickstart.md#5-streamlit-web-ui).
 
 ---
 
@@ -557,7 +559,7 @@ lattice --template glm-poisson  > glm_config.yml
 
 ## Output Structure
 
-`find_optimal_design(...)` returns a dict with three keys: the design, the replication structure, and the audit trail for how the optimizer got there. `find_multiresponse_design(...)` returns the **same** three-key envelope — `design_df`, `buckets_df`, and `report` — so both APIs are consumed identically; all multi-response metadata (per-response `responses`, `combination_rule`, `compound_criterion`, …) lives under `result["report"]`. (Prior to v0.1.0 the multi-response result used flat top-level keys such as `result["design"]` and `result["responses"]`; those were removed — see the [migration note in the user guide](docs/user-guide.md#migrating-multi-response-results).)
+`find_optimal_design(...)` returns a dict with three keys: the design, the replication structure, and the audit trail for how the optimizer got there. `find_multiresponse_design(...)` returns the **same** three-key envelope — `design_df`, `buckets_df`, and `report` — so both APIs are consumed identically; all multi-response metadata (per-response `responses`, `combination_rule`, `compound_criterion`, …) lives under `result["report"]`. (Prior to v0.1.0 the multi-response result used flat top-level keys such as `result["design"]` and `result["responses"]`; those were removed — see the [migration note in the user guide](https://github.com/mbagalman/lattice-doe/blob/master/docs/user-guide.md#migrating-multi-response-results).)
 
 ### `result["design_df"]` — `DataFrame`
 
@@ -671,7 +673,7 @@ When neither axis is `"n"`, the function builds one optimal design at a represen
 All four power-analysis functions accept an opt-in `plot_backend="plotly"` parameter that returns a `plotly.graph_objects.Figure` instead of a matplotlib Figure.  The default (`"matplotlib"`) is unchanged — no existing code breaks.
 
 ```bash
-pip install -e ".[viz]"   # includes plotly>=5.0
+pip install "lattice-doe[viz]"   # includes plotly>=5.0
 ```
 
 ```python
@@ -1010,8 +1012,8 @@ Generate a self-contained HTML file (no external dependencies, works offline) th
 ### Install
 
 ```bash
-pip install -e ".[report]"          # HTML reports (Jinja2 + Pillow)
-pip install -e ".[report-pdf]"      # also enables PDF export via weasyprint
+pip install "lattice-doe[report]"          # HTML reports (Jinja2 + Pillow)
+pip install "lattice-doe[report-pdf]"      # also enables PDF export via weasyprint
 ```
 
 ### Python API
@@ -1069,7 +1071,7 @@ Replace the `.html` extension with `.pdf`:
 generate_report(..., output_path="report.pdf")
 ```
 
-> **Note:** PDF export requires `weasyprint`, which depends on system-level libraries (`libpango`, `libcairo`, `libgdk-pixbuf`). These are unavailable on Streamlit Community Cloud and some CI environments. Install with `pip install -e ".[report-pdf]"` and follow the [weasyprint installation guide](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html) for your OS.
+> **Note:** PDF export requires `weasyprint`, which depends on system-level libraries (`libpango`, `libcairo`, `libgdk-pixbuf`). These are unavailable on Streamlit Community Cloud and some CI environments. Install with `pip install "lattice-doe[report-pdf]"` and follow the [weasyprint installation guide](https://doc.courtbouillon.org/weasyprint/stable/first_steps.html) for your OS.
 
 ---
 
@@ -1317,7 +1319,7 @@ print("warnings :", result["report"]["warnings"])
 ## Contributing
 
 Bug reports, feature requests, and pull requests are welcome — see
-[CONTRIBUTING.md](CONTRIBUTING.md) for the development setup, the
+[CONTRIBUTING.md](https://github.com/mbagalman/lattice-doe/blob/master/CONTRIBUTING.md) for the development setup, the
 CI-enforced quality gates, and what a good PR looks like here.
 
 ---
