@@ -1627,7 +1627,12 @@ def power_curve_by_wp(
     wp_points : int, default 10
         Number of evenly-spaced n_whole_plots values to evaluate.
     design_opts : DesignOptions, optional
-        Controls design-build settings (starts, random_state, etc.).
+        Controls design-build settings (starts, random_state, etc.).  If
+        ``design_opts.split_plot`` is set, its ``df_method`` is used for the
+        denominator degrees of freedom; otherwise ``"auto"`` is used, matching
+        ``SplitPlotOptions`` and ``find_optimal_design``.  (The split-plot
+        layout itself always comes from this function's own
+        ``subplots_per_wp``, ``htc_factors`` and ``eta`` arguments.)
     plot_backend : str, default "matplotlib"
         Ignored (reserved for future plot support).
     figsize : tuple, optional
@@ -1652,9 +1657,11 @@ def power_curve_by_wp(
     n_wp_vals = np.round(np.linspace(wp_range[0], wp_range[1], max(1, wp_points))).astype(int)
 
     sigma_sp = power_cfg.sigma if isinstance(power_cfg, PowerContrastConfig) else 1.0
-    df_method = (
-        design_opts.split_plot.df_method if design_opts.split_plot is not None else "sp_only"
-    )
+    # Default to "auto", the same default as SplitPlotOptions and therefore as
+    # find_optimal_design. The previous fallback was "sp_only", which gives a
+    # whole-plot contrast the larger sub-plot denominator df and so overstated
+    # power for exactly the hard-to-change factors this curve is for.
+    df_method = design_opts.split_plot.df_method if design_opts.split_plot is not None else "auto"
 
     # Compute candidate pool sizes from DesignOptions.candidate_points.
     _htc_set = set(htc_factors)

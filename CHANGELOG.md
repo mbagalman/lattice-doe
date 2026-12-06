@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `power_curve_by_wp` overstated power for hard-to-change (whole-plot)
+  factors when called without `design_opts.split_plot`, which is how the
+  README and recipes call it. It fell back to `df_method="sp_only"`, giving a
+  whole-plot contrast the larger sub-plot denominator degrees of freedom, so
+  its curve disagreed with `find_optimal_design` for the same layout (0.84
+  against 0.80 at 13 whole plots in the gallery's bakery example). The
+  fallback is now `"auto"`, the `SplitPlotOptions` default. **Numbers from
+  this function will be lower than before for whole-plot contrasts** in that
+  calling pattern; pass `SplitPlotOptions(df_method="sp_only")` in
+  `design_opts` to get the old behaviour. Sub-plot contrasts and calls that
+  already passed `split_plot` are unchanged.
+
 ## [0.1.1] — 2026-12-06
 
 ### Added
