@@ -136,7 +136,8 @@ The package automatically searches for the minimum sample size `n` that achieves
 - **A-optimality** — minimises `trace((X'X)⁻¹)`; equalises coefficient-estimate variances.
 
 New here? Start with the 10-minute guide: [Quick Start Guide](https://github.com/mbagalman/lattice-doe/blob/master/docs/quickstart.md).  
-Looking for task-oriented examples? See [Recipes](https://github.com/mbagalman/lattice-doe/blob/master/docs/recipes.md).
+Looking for task-oriented examples? See [Recipes](https://github.com/mbagalman/lattice-doe/blob/master/docs/recipes.md).  
+Want to see whole problems worked end to end? Browse the [Examples Gallery](https://github.com/mbagalman/lattice-doe/tree/master/examples): six notebooks covering pricing tests, constrained screening, binary outcomes, split-plot experiments, multiple responses, and adding runs to a pilot.
 
 ---
 
@@ -145,6 +146,7 @@ Looking for task-oriented examples? See [Recipes](https://github.com/mbagalman/l
 - [Installation](#installation)
 - [Quick Start Guide (10 minutes)](https://github.com/mbagalman/lattice-doe/blob/master/docs/quickstart.md)
 - [Recipes](https://github.com/mbagalman/lattice-doe/blob/master/docs/recipes.md)
+- [Examples Gallery (6 notebooks)](https://github.com/mbagalman/lattice-doe/tree/master/examples)
 - [Quick Start — Python API](#quick-start--python-api)
 - [Quick Start — CLI](#quick-start--cli)
 - [Streamlit Web UI](#streamlit-web-ui)

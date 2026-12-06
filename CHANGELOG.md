@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Examples gallery: six worked Jupyter notebooks under `examples/`, committed
+  with their output so they read on GitHub. They cover a pricing test,
+  constrained screening, a binary-outcome dose-response study, a split-plot
+  experiment, a two-response formulation, and adding runs to a pilot. Fast
+  tests check the committed notebooks on every PR; the weekly slow suite
+  re-executes each one from scratch.
+
 ### Fixed
 
 - `min_detectable_effect` could silently return a badly inflated answer (an
