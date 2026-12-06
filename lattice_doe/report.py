@@ -381,7 +381,9 @@ def _build_power_curve_figure(
     try:
         import matplotlib
 
-        matplotlib.use("Agg")
+        from ._mpl import use_headless_backend_if_unset
+
+        use_headless_backend_if_unset()
         import matplotlib.pyplot as plt
 
         fig, ax = plt.subplots(figsize=(7, 3))

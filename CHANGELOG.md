@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wherever SciPy already returned a finite value. Power curves and
   sensitivity sweeps that reach very large effects or very small `sigma` no
   longer contain NaN gaps.
+- Importing `lattice_doe` no longer disables inline plotting in Jupyter. The
+  package called `matplotlib.use("Agg")` at import time, which is
+  process-global and takes effect even after `pyplot` is imported, so
+  `plt.show()` silently displayed nothing for the rest of the session. `Agg`
+  is still the default for the CLI, REST server and Streamlit app, but the
+  backend is now left alone inside a Jupyter kernel, when `MPLBACKEND` is set,
+  or when `pyplot` was imported first.
 
 ## [0.1.0] — 2026-12-06
 
