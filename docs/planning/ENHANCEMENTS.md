@@ -54,7 +54,7 @@ Move an item to **In Progress** or **Completed** when work starts/finishes.
 
 | # | Enhancement | Description | Est. LOE | Value | Key files |
 |---|---|---|---|---|---|
-| 29 | **Examples gallery (notebooks)** | An `examples/` directory of runnable Jupyter notebooks walking real-world scenarios end-to-end (constrained screening, GLM dose–response, split-plot process experiment, multi-response, augmentation). Doubles as showcase material for the README and a future PyPI page. From external feedback triage 2026-08-15. | 3–5 days | High | `examples/` (new), `README.md` |
+| ~~29~~ | ✅ **Examples gallery (notebooks) — done 2026-12-06**: six executed notebooks in `examples/` with an index, structural tests on every PR and re-execution in the weekly slow suite. Building it surfaced two library bugs (NaN power / inflated MDE; Agg backend forced in Jupyter), fixed alongside. | An `examples/` directory of runnable Jupyter notebooks walking real-world scenarios end-to-end (constrained screening, GLM dose–response, split-plot process experiment, multi-response, augmentation). Doubles as showcase material for the README and a future PyPI page. From external feedback triage 2026-08-15. | 3–5 days | High | `examples/` (new), `README.md` |
 | 30 | **Hosted API reference** | Generate a browsable API reference from the existing docstrings (Sphinx + napoleon or mkdocstrings) and publish it (Read the Docs or GitHub Pages), linked from the README. Complements the narrative markdown docs, which intentionally don't enumerate every function. From external feedback triage 2026-08-15. | 2–4 days | Medium-High | `docs/`, `pyproject.toml` |
 
 ### High effort · High value

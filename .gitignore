@@ -47,6 +47,8 @@ share/python-wheels/
 # Jupyter
 .ipynb_checkpoints/
 *.ipynb
+# ...except the examples gallery, which is committed with its output
+!examples/*.ipynb
 
 # VS Code
 .vscode/
