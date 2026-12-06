@@ -62,6 +62,39 @@ else:
     _scipy_import_error = None
 
 
+def _ncf_upper_tail(f_crit: float, df_num: float, df_denom: float, lam: float) -> float:
+    """Return P(F' > f_crit) for a noncentral F, robust to SciPy NaNs.
+
+    ``scipy.stats.ncf.cdf`` sporadically returns NaN once the noncentrality
+    passes roughly 1e3 (observed on SciPy 1.17 from lambda ~1300 upward, at
+    scattered points rather than beyond a clean threshold). A NaN power is
+    not just cosmetically wrong: comparisons against it are always False, so
+    a bisection such as ``min_detectable_effect`` silently walks the wrong
+    way and returns a badly inflated answer.
+
+    ``1 - cdf`` stays the primary computation so results are unchanged
+    wherever it works. ``ncf.sf`` is the fallback rather than the default
+    because it has its own defect (it returns ``alpha - 1`` at lambda == 0).
+    If both fail, power is nondecreasing in lambda, so backing lambda off
+    until the computation is finite yields a valid lower bound.
+    """
+    power = float(1.0 - ncf_dist.cdf(f_crit, df_num, df_denom, lam))
+    if np.isfinite(power):
+        return float(np.clip(power, 0.0, 1.0))
+    if not (np.isfinite(lam) and np.isfinite(f_crit)):
+        return power
+    power = float(ncf_dist.sf(f_crit, df_num, df_denom, lam))
+    if np.isfinite(power) and 0.0 <= power <= 1.0:
+        return power
+    lam_try = float(lam)
+    for _ in range(60):
+        lam_try *= 0.5
+        power = float(1.0 - ncf_dist.cdf(f_crit, df_num, df_denom, lam_try))
+        if np.isfinite(power):
+            return float(np.clip(power, 0.0, 1.0))
+    return float("nan")
+
+
 # --- Custom Types for readable return values ---
 ContrastPowerResult = NamedTuple("ContrastPowerResult", [("power", float), ("lam", float)])
 GlobalPowerResult = NamedTuple("GlobalPowerResult", [("power", float), ("lam", float)])
@@ -327,7 +360,7 @@ def contrast_power(
 
     # Critical F and power
     Fcrit = f_dist.isf(alpha, df_num, df_denom)
-    power = float(1.0 - ncf_dist.cdf(Fcrit, df_num, df_denom, lam))
+    power = _ncf_upper_tail(Fcrit, df_num, df_denom, lam)
 
     power = np.clip(power, 0.0, 1.0)
 
@@ -526,7 +559,7 @@ def global_r2_power(
         )
 
     Fcrit = f_dist.isf(alpha, df_num, df_denom)
-    power = float(1.0 - ncf_dist.cdf(Fcrit, df_num, df_denom, lam))
+    power = _ncf_upper_tail(Fcrit, df_num, df_denom, lam)
 
     power = np.clip(power, 0.0, 1.0)
 
@@ -677,7 +710,7 @@ def contrast_power_sp(
         if df_d <= 0:
             return ContrastPowerResult(power=0.0, lam=lam)
         Fcrit = f_dist.isf(alpha, df_num, df_d)
-        power = float(np.clip(1.0 - ncf_dist.cdf(Fcrit, df_num, df_d, lam), 0.0, 1.0))
+        power = _ncf_upper_tail(Fcrit, df_num, df_d, lam)
         return ContrastPowerResult(power=power, lam=lam)
 
     # Rows span both strata under df_method="auto": no single denominator df
@@ -700,7 +733,7 @@ def contrast_power_sp(
             lams.append(float(lam_i))
             continue
         Fcrit = f_dist.isf(alpha, 1, df_d_i)
-        power_i = float(np.clip(1.0 - ncf_dist.cdf(Fcrit, 1, df_d_i, lam_i), 0.0, 1.0))
+        power_i = _ncf_upper_tail(Fcrit, 1, df_d_i, lam_i)
         powers.append(power_i)
         lams.append(float(lam_i))
 
@@ -882,7 +915,7 @@ def global_r2_power_sp(
 
     lam = max(0.0, lam)
     Fcrit = f_dist.isf(alpha, df_num, df_denom)
-    power = float(np.clip(1.0 - ncf_dist.cdf(Fcrit, df_num, df_denom, lam), 0.0, 1.0))
+    power = _ncf_upper_tail(Fcrit, df_num, df_denom, lam)
 
     return GlobalPowerResult(power=power, lam=lam)
 
@@ -1259,7 +1292,7 @@ def hotelling_t2_power(
     lam = float(max(0.0, np.trace(Omega)))
 
     F_crit = float(f_dist.ppf(1.0 - alpha, df1, df2))
-    power = float(np.clip(1.0 - ncf_dist.cdf(F_crit, df1, df2, lam), 0.0, 1.0))
+    power = _ncf_upper_tail(F_crit, df1, df2, lam)
 
     return HotellingT2Result(power=power, lam=lam, df1=df1, df2=df2)
 

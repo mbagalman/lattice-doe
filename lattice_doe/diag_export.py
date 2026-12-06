@@ -12,9 +12,11 @@ import numpy as np
 import pandas as pd
 
 try:
-    import matplotlib
+    import matplotlib  # noqa: F401
 
-    matplotlib.use("Agg")
+    from ._mpl import use_headless_backend_if_unset
+
+    use_headless_backend_if_unset()
     import matplotlib.pyplot as plt
     from matplotlib.backends.backend_pdf import PdfPages
 

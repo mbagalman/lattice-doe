@@ -33,10 +33,10 @@ from typing import Any, Dict, List, Optional, Union
 import numpy as np
 import pandas as pd
 from scipy.stats import f as scipy_f
-from scipy.stats import ncf as scipy_ncf
 
 from .api import find_optimal_design
 from .config import DesignOptions, PowerContrastConfig, PowerR2Config
+from .power import _ncf_upper_tail
 
 # ---------------------------------------------------------------------------
 # Soft-dependency guards
@@ -186,7 +186,7 @@ def _approx_power_curve(
         else:
             lambda_n = lambda_result * (n / n_result)
         f_crit = scipy_f.ppf(1.0 - alpha, df_num, df_denom)
-        powers.append(float(scipy_ncf.sf(f_crit, df_num, df_denom, lambda_n)))
+        powers.append(_ncf_upper_tail(f_crit, df_num, df_denom, lambda_n))
     return powers
 
 
