@@ -249,6 +249,7 @@ a day or two each.
 - **Risk level:** Very low
 
 ### TICKET-007: Reserve PyPI name
+- **Status:** Done — 2026-12-06. Name held via Trusted Publishing pending publishers on PyPI and TestPyPI (owner `mbagalman`, repo `lattice-doe`, workflow `publish.yml`, environments `pypi`/`testpypi`); no placeholder upload needed.
 - **Priority:** P0a
 - **Release target:** v0.1.0 (early)
 - **Depends on:** none
@@ -315,6 +316,7 @@ a day or two each.
 - **Risk level:** Low
 
 ### TICKET-022: Publish v0.1.0 to PyPI
+- **Status:** Done — 2026-12-06. Released through `publish.yml` (Trusted Publishing, no stored token) rather than manual uploads. TestPyPI dry run (run 47663684192) passed; a clean-venv install from TestPyPI ran `lattice --help` and `tests/test_readme_smoke.py` (2 passed), and the uploaded README has no relative links. Release gate from MT-5 met: slow suite run 46487991057 on `2d437d3` (pandas 3.1.2, patsy 1.0.3) — 1,847 passed. Production publish triggered by the `v0.1.0` GitHub Release behind the `pypi` environment's required reviewer. CHANGELOG dated; README install instructions point at PyPI (PR #9).
 - **Priority:** P0a (last ticket in P0a)
 - **Release target:** v0.1.0
 - **Depends on:** All other P0a tickets
