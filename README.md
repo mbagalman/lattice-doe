@@ -952,6 +952,30 @@ design:
     df_method: auto       # auto | conservative | sp_only
 ```
 
+### Evaluating a split-plot design
+
+`power_sensitivity`, `min_detectable_effect` and `robustness_report` evaluate a design you already have. For a split-plot design, pass the same `DesignOptions` you built it with, so they know the variance ratio, the df method and which factors are hard to change:
+
+```python
+from lattice_doe import min_detectable_effect, power_sensitivity
+
+opts = DesignOptions(
+    split_plot=SplitPlotOptions(htc_factors=["A", "B"], n_whole_plots=6, eta=1.5),
+    starts=5, random_state=42,
+)
+result = find_optimal_design(formula, factors, power_cfg, opts)
+design = result["design_df"]
+
+sens = power_sensitivity(formula, factors, power_cfg, design, design_opts=opts)
+print(sens["nominal_power"])   # equals result["report"]["achieved_power"]
+
+mde = min_detectable_effect(design, formula, factors, power_cfg, design_opts=opts)
+```
+
+With the options, these functions use the same split-plot (GLS) power calculation as the design search. `sigma` means the within-whole-plot standard deviation and `eta` is held fixed, so a sigma sweep scales both variance components together.
+
+Without the options they cannot tell how the whole plots affect the error, so they issue a `UserWarning` and evaluate the design as completely randomized. That overstates power for hard-to-change factors, often by a lot.
+
 ### η-sensitivity sweep
 
 Assess how power degrades as the variance ratio η grows:
@@ -959,24 +983,27 @@ Assess how power degrades as the variance ratio η grows:
 ```python
 from lattice_doe import power_sensitivity
 
-result = find_optimal_design(formula, factors, power_cfg,
-    DesignOptions(split_plot=SplitPlotOptions(htc_factors=["A","B"], n_whole_plots=6, eta=1.5),
-                  starts=5, random_state=42))
+opts = DesignOptions(split_plot=SplitPlotOptions(htc_factors=["A","B"], n_whole_plots=6, eta=1.5),
+                     starts=5, random_state=42)
+result = find_optimal_design(formula, factors, power_cfg, opts)
 
 sens = power_sensitivity(
     formula=formula,
     factors=factors,
     power_cfg=power_cfg,
     design_df=result["design_df"],
+    design_opts=opts,      # same options the design was built with
     eta_range=(0.0, 5.0),  # sweep η from 0 (OLS) to 5
     eta_points=25,
 )
-print(sens["data"])        # columns: eta, power, noncentrality_lambda
+print(sens["eta_sweep"])   # columns: eta, power, noncentrality_lambda
 ```
 
 ### Notes
 
 - `n_blocks` and `split_plot` cannot both be set (blocked split-plots are not yet supported).
+- `power_curve_by_n`, `power_curve_by_effect`, `power_surface_2d`, `power_curve_by_n_multiresponse` and `multiresponse_sensitivity` build completely randomized designs. They do not support `split_plot` and warn if it is set; use `power_curve_by_wp` for split-plot power curves.
+- GLM power (`PowerGLMContrastConfig`) is not available for split-plot designs.
 - `eta=0` degenerates to OLS: the GLS power equals the OLS power for that design.
 - The `"conservative"` df_method never produces anti-conservative power for WP-factor contrasts.
 - Set `criterion_ignore_vr=True` inside `SplitPlotOptions` to use the standard OLS criterion during design search while keeping GLS power calculations (useful for benchmarking only).

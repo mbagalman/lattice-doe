@@ -31,12 +31,58 @@ so that σ²_sp cancels when the caller computes e.g. M = X' Ṽ⁻¹ X / σ²_s
 from __future__ import annotations
 
 import re
-from typing import List, Optional
+import warnings
+from typing import Any, List, Optional
 import numpy as np
+import pandas as pd
 
 # ---------------------------------------------------------------------------
 # Whole-plot indicator matrix
 # ---------------------------------------------------------------------------
+
+
+def whole_plot_indicator_from_ids(wp_ids: Any) -> np.ndarray:
+    """Build the whole-plot indicator matrix Z from a design's ``__wp_id__`` column.
+
+    Unlike :func:`build_whole_plot_indicator`, this makes no assumption about
+    row order or balance: each run is assigned to the whole plot its id names,
+    so it is the right builder for a design supplied by the caller.
+
+    Returns
+    -------
+    Z : ndarray, shape (n, n_wp), dtype float64
+        ``Z[i, k] = 1`` if run *i* belongs to the *k*-th distinct whole plot
+        (in order of first appearance), else 0.
+    """
+    codes, uniques = pd.factorize(np.asarray(wp_ids), sort=False)
+    if (codes < 0).any():
+        raise ValueError("__wp_id__ contains missing values; every run needs a whole-plot id.")
+    Z = np.zeros((len(codes), len(uniques)), dtype=float)
+    Z[np.arange(len(codes)), codes] = 1.0
+    return Z
+
+
+def warn_split_plot_ignored(func_name: str, design_opts: Any) -> None:
+    """Warn that a design-building power helper does not honour ``split_plot``.
+
+    The n / effect / surface power curves build a fresh *completely
+    randomized* design at each point. Given split-plot options they used to
+    ignore them silently, reporting power as if every run were an independent
+    reset of the hard-to-change factors, which overstates power for those
+    factors.
+    """
+    if design_opts is None or getattr(design_opts, "split_plot", None) is None:
+        return
+    warnings.warn(
+        f"{func_name}() does not support split-plot designs: it builds completely "
+        "randomized designs and ignores design_opts.split_plot, so the power it reports "
+        "is too high for hard-to-change (whole-plot) factors. Use power_curve_by_wp() to "
+        "see how power grows with the number of whole plots, or evaluate a specific "
+        "split-plot design with power_sensitivity(), min_detectable_effect() or "
+        "robustness_report(), which do account for the structure.",
+        UserWarning,
+        stacklevel=3,
+    )
 
 
 def build_whole_plot_indicator(n_total: int, n_wp: int, subplots_per_wp: int) -> np.ndarray:

@@ -321,3 +321,17 @@ print(df)  # n_wp, n_total, power, noncentrality_lambda
 ```
 
 Use this to present a cost/power tradeoff to stakeholders: each additional whole plot requires resetting all HTC factors, so the curve reveals the minimum number of resets needed to hit your power target.
+
+### Checking a split-plot design after the fact
+
+Keep the `DesignOptions` you built the design with and pass them to `power_sensitivity`, `min_detectable_effect` or `robustness_report`. They then use the split-plot power calculation and agree with the search:
+
+```python
+opts = DesignOptions(split_plot=SplitPlotOptions(...), starts=8, random_state=42)
+result = find_optimal_design(formula, factors, power_cfg, opts)
+
+sens = power_sensitivity(formula, factors, power_cfg, result["design_df"], design_opts=opts)
+print(sens["nominal_power"])  # same as result["report"]["achieved_power"]
+```
+
+If you leave `design_opts` out, these functions warn and treat the design as completely randomized, which overstates power for the hard-to-change factors. The n, effect and surface power curves (`power_curve_by_n` and friends) do not support split-plot designs at all; use `power_curve_by_wp`.

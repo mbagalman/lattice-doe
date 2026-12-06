@@ -5239,6 +5239,41 @@ asymmetry is the fundamental design challenge of split-plot experiments.
 
 ---
 
+#### 15.7 Evaluating a split-plot design you already have
+
+`power_sensitivity`, `min_detectable_effect` and `robustness_report` take a
+finished design and report on it. For a split-plot design they need to know
+the variance ratio, the df method and which factors are hard to change, so
+pass the `DesignOptions` the design was built with:
+
+```python
+sens = power_sensitivity(formula, factors, power_cfg, result["design_df"],
+                         design_opts=opts)   # opts.split_plot is set
+mde = min_detectable_effect(result["design_df"], formula, factors, power_cfg,
+                            design_opts=opts)
+```
+
+What to expect:
+
+- **With the options**, power comes from the same GLS calculation as
+  `find_optimal_design`, so `sens["nominal_power"]` equals
+  `result["report"]["achieved_power"]`. Whole plots are read from the
+  design's `__wp_id__` column, so the rows may be in any order.
+- **`sigma` is the within-whole-plot standard deviation.** η stays fixed
+  during a sigma sweep, so doubling sigma doubles both the sub-plot and the
+  whole-plot standard deviation. To vary the ratio instead, use `eta_range`.
+- **Without the options**, the functions issue a `UserWarning` and evaluate
+  the design as completely randomized. That overstates power for
+  hard-to-change factors (in one 24-run test case it reported 1.00
+  where the true figure was 0.80). The η sweep is the exception: it reads the
+  hard-to-change factors off the design and uses `df_method="auto"`.
+- **Power curves that build designs** (`power_curve_by_n`,
+  `power_curve_by_effect`, `power_surface_2d`,
+  `power_curve_by_n_multiresponse`, `multiresponse_sensitivity`) do not
+  support split-plot designs. They build completely randomized designs and
+  warn if `split_plot` is set. Use `power_curve_by_wp` (section 15.4).
+- GLM power is not available for split-plot designs.
+
 ### Chapter 16 — Blocked designs: accounting for nuisance variation
 
 Experimental runs are rarely performed under perfectly homogeneous conditions.

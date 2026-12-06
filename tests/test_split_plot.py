@@ -3134,3 +3134,191 @@ class TestPowerCurveByWpDfDefault:
         f_crit = f_dist.isf(0.05, 1, n_wp - 2)
         expected = 1.0 - ncf.cdf(f_crit, 1, n_wp - 2, row["noncentrality_lambda"])
         assert row["power"] == pytest.approx(expected, abs=1e-9)
+
+
+class TestSplitPlotDesignEvaluation:
+    """Design-evaluating functions must honour the split-plot structure.
+
+    power_sensitivity, min_detectable_effect and robustness_report used to
+    evaluate every design as completely randomized, so a whole-plot contrast
+    on a split-plot design reported far more power than find_optimal_design
+    did for the same design.
+    """
+
+    FORMULA = "~ 1 + Oven + Time + Hydration"
+    FACTORS = {"Oven": (200.0, 250.0), "Time": (25.0, 45.0), "Hydration": (65.0, 80.0)}
+
+    @pytest.fixture(scope="class")
+    def case(self):
+        import warnings
+
+        from lattice_doe.contrasts import contrast_from_scenarios
+
+        mid = {"Oven": 225.0, "Time": 35.0, "Hydration": 72.5}
+        L, delta = contrast_from_scenarios(
+            self.FORMULA, self.FACTORS, dict(mid, Oven=200.0), dict(mid, Oven=250.0), sesoi=2.0
+        )
+        cfg = PowerContrastConfig(L=L, delta=delta, power=0.80, sigma=1.0, max_n=60)
+        sp = SplitPlotOptions(htc_factors=["Oven"], n_whole_plots=8, subplots_per_wp=3, eta=1.0)
+        opts = DesignOptions(split_plot=sp, candidate_points=120, starts=2, random_state=3)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            res = find_optimal_design(self.FORMULA, self.FACTORS, cfg, opts)
+        return cfg, opts, res["design_df"], res["report"]
+
+    @staticmethod
+    def _quiet(fn):
+        """Call fn, failing if it emits a UserWarning."""
+        import warnings
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", UserWarning)
+            return fn()
+
+    def test_power_sensitivity_matches_search(self, case):
+        cfg, opts, design, report = case
+        out = self._quiet(
+            lambda: power_sensitivity(
+                self.FORMULA,
+                self.FACTORS,
+                cfg,
+                design,
+                design_opts=opts,
+                sigma_range=(1.0, 2.0),
+                sigma_points=2,
+            )
+        )
+        assert out["nominal_power"] == pytest.approx(report["achieved_power"], abs=1e-9)
+        data = out["data"]
+        assert data["power"].iloc[0] == pytest.approx(report["achieved_power"], abs=1e-9)
+        # sigma is the within-whole-plot SD with eta fixed: lambda scales as 1/sigma^2.
+        assert data["noncentrality_lambda"].iloc[1] == pytest.approx(
+            data["noncentrality_lambda"].iloc[0] / 4.0, rel=1e-9
+        )
+
+    def test_robustness_report_matches_search(self, case):
+        from lattice_doe.analysis import robustness_report
+
+        cfg, opts, design, report = case
+        out = self._quiet(
+            lambda: robustness_report(design, self.FORMULA, self.FACTORS, cfg, design_opts=opts)
+        )
+        assert out["nominal_power"] == pytest.approx(report["achieved_power"], abs=1e-9)
+
+    def test_min_detectable_effect_consistent_with_search(self, case):
+        from lattice_doe.analysis import min_detectable_effect
+
+        cfg, opts, design, report = case
+        out = self._quiet(
+            lambda: min_detectable_effect(
+                design, self.FORMULA, self.FACTORS, cfg, design_opts=opts
+            )
+        )
+        # The design just clears 80% power at the stated effect, so the
+        # detectable effect at 80% is just under 1x. Ignoring the structure gave ~0.47.
+        assert report["achieved_power"] >= 0.80
+        assert 0.9 < out["mde"] <= 1.0
+
+    def test_row_order_does_not_matter(self, case):
+        cfg, opts, design, report = case
+        shuffled = design.sample(frac=1, random_state=0).reset_index(drop=True)
+        out = power_sensitivity(self.FORMULA, self.FACTORS, cfg, shuffled, design_opts=opts)
+        assert out["nominal_power"] == pytest.approx(report["achieved_power"], abs=1e-9)
+
+    def test_warns_when_split_plot_options_missing(self, case):
+        from lattice_doe.analysis import min_detectable_effect, robustness_report
+
+        cfg, _opts, design, report = case
+        with pytest.warns(UserWarning, match="__wp_id__"):
+            out = power_sensitivity(self.FORMULA, self.FACTORS, cfg, design)
+        # Documented fallback: evaluated as completely randomized (overstates power).
+        assert out["nominal_power"] > report["achieved_power"] + 0.1
+        with pytest.warns(UserWarning, match="__wp_id__"):
+            min_detectable_effect(design, self.FORMULA, self.FACTORS, cfg)
+        with pytest.warns(UserWarning, match="__wp_id__"):
+            robustness_report(design, self.FORMULA, self.FACTORS, cfg)
+
+    def test_warns_when_design_has_no_whole_plot_ids(self, case):
+        cfg, opts, design, _report = case
+        with pytest.warns(UserWarning, match="split_plot"):
+            power_sensitivity(
+                self.FORMULA,
+                self.FACTORS,
+                cfg,
+                design.drop(columns="__wp_id__"),
+                design_opts=opts,
+            )
+
+    def test_completely_randomized_design_unchanged_and_silent(self, case):
+        cfg, _opts, design, _report = case
+        crd = design.drop(columns="__wp_id__")
+        out = self._quiet(lambda: power_sensitivity(self.FORMULA, self.FACTORS, cfg, crd))
+        from lattice_doe.model_matrix import resolve_design_matrix
+
+        X, _ = resolve_design_matrix(self.FORMULA, crd, self.FACTORS, None)
+        expected, _lam = contrast_power(
+            np.asarray(cfg.L, dtype=float), np.asarray(cfg.delta, dtype=float), X, 1.0, 0.05
+        )
+        assert out["nominal_power"] == pytest.approx(expected, abs=1e-9)
+
+    def test_design_building_curves_warn(self, case):
+        from lattice_doe.power_curves import power_curve_by_effect, power_curve_by_n
+
+        cfg, opts, _design, _report = case
+        with pytest.warns(UserWarning, match="does not support split-plot"):
+            power_curve_by_n(
+                self.FORMULA, self.FACTORS, cfg, n_range=(12, 12), n_points=1, design_opts=opts
+            )
+        with pytest.warns(UserWarning, match="does not support split-plot"):
+            power_curve_by_effect(
+                self.FORMULA,
+                self.FACTORS,
+                12,
+                cfg,
+                effect_range=(1.0, 1.0),
+                effect_points=1,
+                design_opts=opts,
+            )
+        plain = DesignOptions(candidate_points=120, starts=2, random_state=3)
+        self._quiet(
+            lambda: power_curve_by_n(
+                self.FORMULA, self.FACTORS, cfg, n_range=(12, 12), n_points=1, design_opts=plain
+            )
+        )
+
+    def test_whole_plot_indicator_from_ids(self):
+        from lattice_doe.split_plot import whole_plot_indicator_from_ids
+
+        ids = pd.Series(np.repeat(np.arange(4), 3))
+        np.testing.assert_array_equal(
+            whole_plot_indicator_from_ids(ids), build_whole_plot_indicator(12, 4, 3)
+        )
+        # Unbalanced, unordered, non-integer labels.
+        Z = whole_plot_indicator_from_ids(pd.Series(["b", "a", "b", "c", "b"]))
+        assert Z.shape == (5, 3)
+        np.testing.assert_array_equal(Z.sum(axis=1), np.ones(5))
+        np.testing.assert_array_equal(np.sort(Z.sum(axis=0)), [1, 1, 3])
+        with pytest.raises(ValueError):
+            whole_plot_indicator_from_ids(pd.Series([0, None, 1]))
+
+    def test_eta_sweep_without_options_matches_search(self, case):
+        import warnings
+
+        cfg, opts, design, report = case
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            bare = power_sensitivity(
+                self.FORMULA, self.FACTORS, cfg, design, eta_range=(1.0, 2.0), eta_points=2
+            )["eta_sweep"]
+        with_opts = power_sensitivity(
+            self.FORMULA,
+            self.FACTORS,
+            cfg,
+            design,
+            design_opts=opts,
+            eta_range=(1.0, 2.0),
+            eta_points=2,
+        )["eta_sweep"]
+        # Hard-to-change factors are read off the design and df_method defaults to "auto".
+        np.testing.assert_allclose(bare["power"], with_opts["power"], rtol=0, atol=1e-12)
+        assert bare["power"].iloc[0] == pytest.approx(report["achieved_power"], abs=1e-9)
