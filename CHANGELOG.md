@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `min_detectable_effect` could silently return a badly inflated answer (an
+  MDE roughly 15x too large in the case that exposed it). SciPy's noncentral
+  F CDF sporadically returns NaN once the noncentrality passes about 1,300,
+  and the MDE bisection's first probe sits at 20x the nominal effect, inside
+  that region; every comparison against NaN is False, so the search walked the
+  wrong way. All noncentral-F power calculations (contrast, R², split-plot,
+  Hotelling T², and the notebook widget's power curve) now go through one
+  guarded helper that falls back to the survival function and, failing that,
+  to a monotone lower bound, so power is never NaN. Results are unchanged
+  wherever SciPy already returned a finite value. Power curves and
+  sensitivity sweeps that reach very large effects or very small `sigma` no
+  longer contain NaN gaps.
+
 ## [0.1.0] — 2026-12-06
 
 Initial public release of `lattice-doe`.
