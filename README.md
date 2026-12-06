@@ -1,5 +1,7 @@
 # Lattice DOE
 
+[![PyPI](https://img.shields.io/pypi/v/lattice-doe)](https://pypi.org/project/lattice-doe/)
+
 ## Stop Guessing Your Way Through Experimental Design
 
 Most experimental design advice assumes a world that doesn't exist.
