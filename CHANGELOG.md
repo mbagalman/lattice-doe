@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `power_sensitivity`, `min_detectable_effect` and `robustness_report`
+  ignored split-plot structure and evaluated every design as completely
+  randomized, overstating power for hard-to-change (whole-plot) factors (1.00
+  reported against a true 0.80 in one 24-run test case; a minimum
+  detectable effect of 0.47x against a true 1.0x). When the design has a
+  `__wp_id__` column and `design_opts.split_plot` is set, they now use the
+  same split-plot (GLS) power calculation as `find_optimal_design`, with
+  `sigma` as the within-whole-plot standard deviation and `eta` held fixed.
+  **Numbers will be lower than before for split-plot designs evaluated with
+  their options.** Completely randomized designs are unchanged.
+- The η sweep in `power_sensitivity` (`eta_range`), when called without
+  `design_opts.split_plot`, used `df_method="sp_only"` and treated no factor
+  as hard to change. It now reads the hard-to-change factors from the design
+  and uses `"auto"`, matching the design search.
+
+### Changed
+
+- The three functions above issue a `UserWarning` when given a split-plot
+  design without `design_opts.split_plot` (they fall back to the completely
+  randomized calculation), or split-plot options with a design that has no
+  `__wp_id__` column.
+- `power_curve_by_n`, `power_curve_by_effect`, `power_surface_2d`,
+  `power_curve_by_n_multiresponse` and `multiresponse_sensitivity` issue a
+  `UserWarning` when `design_opts.split_plot` is set. They build completely
+  randomized designs and have always ignored it; use `power_curve_by_wp`.
+
+### Documentation
+
+- README, recipes and user guide (new section 15.7) describe how to evaluate
+  a split-plot design. The README η-sweep example now passes `design_opts`
+  and reads the result from `sens["eta_sweep"]`.
+
 ## [0.1.2] — 2026-12-06
 
 ### Fixed

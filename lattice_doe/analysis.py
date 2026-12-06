@@ -29,8 +29,9 @@ implementations in ``lattice_doe.power_curves`` directly.
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Union, Any, Literal, Tuple, cast
+from typing import Dict, List, NamedTuple, Optional, Union, Any, Literal, Tuple, cast
 import dataclasses
+import warnings
 import numpy as np
 import pandas as pd
 
@@ -58,7 +59,12 @@ from .power import (
     glm_contrast_power,
 )
 from .power import _r2_df_num
-from .split_plot import build_whole_plot_indicator, htc_factor_cols_from_names
+from .split_plot import (
+    build_whole_plot_indicator,
+    htc_factor_cols_from_names,
+    warn_split_plot_ignored,
+    whole_plot_indicator_from_ids,
+)
 from .power_curves import (
     power_curve_by_n as _power_curve_by_n_impl,
     power_curve_by_effect as _power_curve_by_effect_impl,
@@ -212,6 +218,127 @@ def generate_power_curves(
 # ---------------------------------------------------------------------------
 
 
+class _SplitPlotEval(NamedTuple):
+    """Everything needed to evaluate GLS power on a fixed split-plot design."""
+
+    Z: np.ndarray
+    eta: float
+    df_method: str
+    htc_cols: List[int]
+
+
+def _split_plot_eval(
+    func_name: str,
+    design_df: pd.DataFrame,
+    design_opts: DesignOptions,
+    p_names: List[str],
+) -> Optional[_SplitPlotEval]:
+    """Decide whether *design_df* must be evaluated as a split-plot design.
+
+    A split-plot design is recognised by its ``__wp_id__`` column. Evaluating
+    it correctly also needs the variance ratio and the hard-to-change factors,
+    which only ``design_opts.split_plot`` carries. With both present, power is
+    computed by GLS with the whole-plot structure, exactly as
+    ``find_optimal_design`` does. With the column but no options there is no
+    way to know eta, so the completely-randomized calculation is all that can
+    be done, and a warning says so, because that calculation overstates power
+    for hard-to-change factors.
+    """
+    has_wp_ids = "__wp_id__" in design_df.columns
+    sp = design_opts.split_plot
+    if has_wp_ids and sp is not None:
+        factor_cols = [c for c in design_df.columns if c != "__wp_id__"]
+        return _SplitPlotEval(
+            Z=whole_plot_indicator_from_ids(design_df["__wp_id__"]),
+            eta=float(sp.eta),
+            df_method=sp.df_method,
+            htc_cols=htc_factor_cols_from_names(p_names, sp.htc_factors, factor_cols),
+        )
+    if has_wp_ids:
+        warnings.warn(
+            f"{func_name}(): design_df has a '__wp_id__' column, so it is a split-plot "
+            "design, but design_opts.split_plot was not provided. Power is being computed "
+            "as if the design were completely randomized, which overstates power for "
+            "hard-to-change (whole-plot) factors. Pass the same "
+            "DesignOptions(split_plot=SplitPlotOptions(...)) that was used to build the "
+            "design.",
+            UserWarning,
+            stacklevel=3,
+        )
+    elif sp is not None:
+        warnings.warn(
+            f"{func_name}(): design_opts.split_plot was provided but design_df has no "
+            "'__wp_id__' column identifying the whole plots, so the design is being "
+            "evaluated as completely randomized. Keep the '__wp_id__' column from "
+            "find_optimal_design()'s design_df to evaluate it as a split-plot.",
+            UserWarning,
+            stacklevel=3,
+        )
+    return None
+
+
+def _design_contrast_power(
+    sp: Optional[_SplitPlotEval],
+    L: np.ndarray,
+    delta: np.ndarray,
+    X: np.ndarray,
+    sigma: float,
+    alpha: float,
+    jitter: float,
+) -> Tuple[float, float]:
+    """Contrast power for a fixed design: GLS if split-plot, otherwise OLS.
+
+    In the split-plot case *sigma* is the sub-plot (within-whole-plot) standard
+    deviation and eta is held fixed, so whole-plot variance scales with it.
+    """
+    if sp is None:
+        res = contrast_power(L=L, delta=delta, X=X, sigma=sigma, alpha=alpha, jitter=jitter)
+    else:
+        res = contrast_power_sp(
+            L,
+            delta,
+            X,
+            sp.Z,
+            sigma_sp=sigma,
+            eta=sp.eta,
+            alpha=alpha,
+            df_method=sp.df_method,
+            jitter=jitter,
+            htc_factor_cols=sp.htc_cols,
+        )
+    return float(res.power), float(res.lam)
+
+
+def _design_r2_power(
+    sp: Optional[_SplitPlotEval],
+    r2_target: float,
+    X: np.ndarray,
+    alpha: float,
+    lambda_mode: Any,
+    df_num: Optional[int],
+    jitter: float,
+) -> Tuple[float, float]:
+    """Global R² power for a fixed design: GLS if split-plot, otherwise OLS."""
+    if sp is None:
+        res = global_r2_power(
+            r2_target=r2_target, X=X, alpha=alpha, lambda_mode=lambda_mode, df_num=df_num
+        )
+    else:
+        res = global_r2_power_sp(
+            r2_target,
+            X,
+            sp.Z,
+            sigma_sp=1.0,
+            eta=sp.eta,
+            alpha=alpha,
+            df_method=sp.df_method,
+            lambda_mode=lambda_mode,
+            jitter=jitter,
+            htc_factor_cols=sp.htc_cols,
+        )
+    return float(res.power), float(res.lam)
+
+
 def _tested_power_inputs(
     X: np.ndarray,
     names: List[str],
@@ -290,7 +417,10 @@ def power_sensitivity(
     r2_points : int, default 25
         Number of evenly-spaced R² values in the sweep (R² mode).
     design_opts : DesignOptions, optional
-        Used only for ``xtx_jitter``.  Defaults to ``DesignOptions()``.
+        Supplies ``xtx_jitter`` and, for split-plot designs, the
+        ``split_plot`` options (``eta``, ``df_method``, ``htc_factors``) the
+        power calculation needs.  Pass the same options the design was built
+        with; see the split-plot note below.  Defaults to ``DesignOptions()``.
     plot : bool, default False
         If True and matplotlib is available, attach a Figure to the result.
     figsize : tuple, default (8, 5)
@@ -317,6 +447,20 @@ def power_sensitivity(
     ValueError
         If *power_cfg* is a PowerGLMContrastConfig: GLM configs have no
         sigma to sweep — use ``power_curve_by_baseline`` instead.
+
+    Split-plot designs
+    ------------------
+    When *design_df* has a ``__wp_id__`` column **and**
+    ``design_opts.split_plot`` is set, power is computed with the split-plot
+    (GLS) calculation used by ``find_optimal_design``: whole plots are read
+    from ``__wp_id__``, and ``eta``, ``df_method`` and ``htc_factors`` come
+    from the options.  ``sigma`` is then the within-whole-plot (sub-plot)
+    standard deviation, with ``eta`` held fixed, so a sigma sweep scales both
+    variance components together.
+
+    If the design has ``__wp_id__`` but no split-plot options are given, a
+    ``UserWarning`` is issued and the design is evaluated as completely
+    randomized, which overstates power for hard-to-change factors.
     """
     # GLM configs have no sigma axis to sweep; without this guard the sweep
     # crashes deep in the loop with AttributeError on .sigma (RV-era review
@@ -338,22 +482,26 @@ def power_sensitivity(
     _L_eff, _r2_df = _tested_power_inputs(X, _p_names, formula, design_df, power_cfg)
     n = int(X.shape[0])
     jitter = design_opts.xtx_jitter
+    _sp_eval = _split_plot_eval("power_sensitivity", design_df, design_opts, _p_names)
 
     # --- Eta sweep (split-plot designs only) ---
     # When design_df has __wp_id__ and eta_range is supplied, sweep eta on the
-    # fixed X/Z structure.  Z is inferred from __wp_id__ (balanced assumption).
+    # fixed X/Z structure.  Z is built from __wp_id__.
     _eta_sweep_df: Optional[pd.DataFrame] = None
     if eta_range is not None and "__wp_id__" in design_df.columns:
-        _n_wp = int(design_df["__wp_id__"].nunique())
-        _s_per_wp = n // _n_wp
-        Z_sp = build_whole_plot_indicator(n, _n_wp, _s_per_wp)
-        _df_method = (
-            design_opts.split_plot.df_method if design_opts.split_plot is not None else "sp_only"
-        )
-        _htc_factors_eta = (
-            design_opts.split_plot.htc_factors if design_opts.split_plot is not None else []
-        )
+        Z_sp = whole_plot_indicator_from_ids(design_df["__wp_id__"])
         _all_fcols_eta = [c for c in design_df.columns if c != "__wp_id__"]
+        if design_opts.split_plot is not None:
+            _df_method = design_opts.split_plot.df_method
+            _htc_factors_eta = list(design_opts.split_plot.htc_factors)
+        else:
+            # No options: use the SplitPlotOptions default ("auto") and read the
+            # hard-to-change factors off the design (those constant within every
+            # whole plot). The old fallback ("sp_only", no HTC factors) gave
+            # whole-plot contrasts the sub-plot denominator df and overstated power.
+            _df_method = "auto"
+            _per_wp = design_df.groupby("__wp_id__")[_all_fcols_eta].nunique()
+            _htc_factors_eta = [c for c in _all_fcols_eta if (_per_wp[c] <= 1).all()]
         _htc_cols_eta = htc_factor_cols_from_names(
             _p_names,
             _htc_factors_eta,
@@ -412,12 +560,8 @@ def power_sensitivity(
         r2_vals = np.linspace(r2_range[0], r2_range[1], r2_points)
         rows = []
         for r2 in r2_vals:
-            pwr, lam = global_r2_power(
-                r2_target=float(r2),
-                X=X,
-                alpha=power_cfg.alpha,
-                lambda_mode=power_cfg.lambda_mode,
-                df_num=_r2_df,
+            pwr, lam = _design_r2_power(
+                _sp_eval, float(r2), X, power_cfg.alpha, power_cfg.lambda_mode, _r2_df, jitter
             )
             rows.append(
                 {
@@ -430,12 +574,8 @@ def power_sensitivity(
         df = pd.DataFrame(rows)
 
         # Nominal power at the configured r2_target
-        nominal_pwr, _ = global_r2_power(
-            r2_target=power_cfg.r2_target,
-            X=X,
-            alpha=power_cfg.alpha,
-            lambda_mode=power_cfg.lambda_mode,
-            df_num=_r2_df,
+        nominal_pwr, _ = _design_r2_power(
+            _sp_eval, power_cfg.r2_target, X, power_cfg.alpha, power_cfg.lambda_mode, _r2_df, jitter
         )
 
         fig = None
@@ -499,13 +639,8 @@ def power_sensitivity(
     sigma_vals = np.linspace(sigma_range[0], sigma_range[1], sigma_points)
     rows = []
     for sigma in sigma_vals:
-        pwr, lam = contrast_power(
-            L=_L_eff,
-            delta=power_cfg.delta,
-            X=X,
-            sigma=float(sigma),
-            alpha=power_cfg.alpha,
-            jitter=jitter,
+        pwr, lam = _design_contrast_power(
+            _sp_eval, _L_eff, power_cfg.delta, X, float(sigma), power_cfg.alpha, jitter
         )
         rows.append(
             {
@@ -518,13 +653,8 @@ def power_sensitivity(
     df = pd.DataFrame(rows)
 
     # Nominal power at the configured sigma (reference line)
-    nominal_pwr, _ = contrast_power(
-        L=_L_eff,
-        delta=power_cfg.delta,
-        X=X,
-        sigma=power_cfg.sigma,
-        alpha=power_cfg.alpha,
-        jitter=jitter,
+    nominal_pwr, _ = _design_contrast_power(
+        _sp_eval, _L_eff, power_cfg.delta, X, power_cfg.sigma, power_cfg.alpha, jitter
     )
 
     fig = None
@@ -705,7 +835,10 @@ def min_detectable_effect(
     target_power : float, default 0.80
         Power level to invert; must be in (0, 1).
     design_opts : DesignOptions, optional
-        Used only for ``xtx_jitter``.  Defaults to ``DesignOptions()``.
+        Supplies ``xtx_jitter`` and, for split-plot designs, the
+        ``split_plot`` options (``eta``, ``df_method``, ``htc_factors``) the
+        power calculation needs.  Pass the same options the design was built
+        with; see the split-plot note below.  Defaults to ``DesignOptions()``.
     tol : float, default 1e-4
         Bisection convergence tolerance on the effect parameter.
     max_iter : int, default 60
@@ -720,6 +853,20 @@ def min_detectable_effect(
         ``achieved_power`` Power at the MDE (should be ≈ target_power).
         ``n``              Number of runs in the fixed design.
         ``mode``           ``"contrast"`` or ``"r2"``.
+
+    Split-plot designs
+    ------------------
+    When *design_df* has a ``__wp_id__`` column **and**
+    ``design_opts.split_plot`` is set, power is computed with the split-plot
+    (GLS) calculation used by ``find_optimal_design``: whole plots are read
+    from ``__wp_id__``, and ``eta``, ``df_method`` and ``htc_factors`` come
+    from the options.  ``sigma`` is then the within-whole-plot (sub-plot)
+    standard deviation, with ``eta`` held fixed, so a sigma sweep scales both
+    variance components together.
+
+    If the design has ``__wp_id__`` but no split-plot options are given, a
+    ``UserWarning`` is issued and the design is evaluated as completely
+    randomized, which overstates power for hard-to-change factors.
     """
     if not (0 < target_power < 1):
         raise ValueError(f"target_power must be in (0, 1); got {target_power!r}.")
@@ -730,18 +877,20 @@ def min_detectable_effect(
     _L_eff, _r2_df = _tested_power_inputs(X, _p_names, formula, design_df, power_cfg)
     n = int(X.shape[0])
     jitter = design_opts.xtx_jitter
+    _sp_eval = _split_plot_eval("min_detectable_effect", design_df, design_opts, _p_names)
 
     if isinstance(power_cfg, PowerContrastConfig):
         # Bisect over a multiplicative scale on delta.
         # scale→0 means effect→0 (power→alpha); scale→large means power→1.
         def _pwr(scale: float) -> float:
-            pwr, _ = contrast_power(
-                L=_L_eff,
-                delta=power_cfg.delta * scale,
-                X=X,
-                sigma=power_cfg.sigma,
-                alpha=power_cfg.alpha,
-                jitter=jitter,
+            pwr, _ = _design_contrast_power(
+                _sp_eval,
+                _L_eff,
+                power_cfg.delta * scale,
+                X,
+                power_cfg.sigma,
+                power_cfg.alpha,
+                jitter,
             )
             return float(pwr)
 
@@ -827,12 +976,8 @@ def min_detectable_effect(
         # Bisect over r2_target in (0, 1).
         # Higher R² → higher power (monotone).
         def _pwr_r2(r2: float) -> float:
-            pwr, _ = global_r2_power(
-                r2_target=r2,
-                X=X,
-                alpha=power_cfg.alpha,
-                lambda_mode=power_cfg.lambda_mode,
-                df_num=_r2_df,
+            pwr, _ = _design_r2_power(
+                _sp_eval, r2, X, power_cfg.alpha, power_cfg.lambda_mode, _r2_df, jitter
             )
             return float(pwr)
 
@@ -1148,7 +1293,10 @@ def robustness_report(
     power_cfg : PowerContrastConfig or PowerR2Config
         Power configuration.  The type determines how each axis is interpreted.
     design_opts : DesignOptions, optional
-        Used only for ``xtx_jitter``.  Defaults to ``DesignOptions()``.
+        Supplies ``xtx_jitter`` and, for split-plot designs, the
+        ``split_plot`` options (``eta``, ``df_method``, ``htc_factors``) the
+        power calculation needs.  Pass the same options the design was built
+        with; see the split-plot note below.  Defaults to ``DesignOptions()``.
     sigma_range : (lo, hi), default (0.5, 2.0)
         Absolute sigma values for the sigma sweep.  **Contrast mode only**;
         ignored in R² mode (sigma does not enter the R² power formula).
@@ -1219,6 +1367,20 @@ def robustness_report(
      'power_target': 0.80, 'pct_scenarios_passing': 0.61}
     >>> report["thresholds"]["max_sigma_for_target"]
     1.43
+
+    Split-plot designs
+    ------------------
+    When *design_df* has a ``__wp_id__`` column **and**
+    ``design_opts.split_plot`` is set, power is computed with the split-plot
+    (GLS) calculation used by ``find_optimal_design``: whole plots are read
+    from ``__wp_id__``, and ``eta``, ``df_method`` and ``htc_factors`` come
+    from the options.  ``sigma`` is then the within-whole-plot (sub-plot)
+    standard deviation, with ``eta`` held fixed, so a sigma sweep scales both
+    variance components together.
+
+    If the design has ``__wp_id__`` but no split-plot options are given, a
+    ``UserWarning`` is issued and the design is evaluated as completely
+    randomized, which overstates power for hard-to-change factors.
     """
     if design_opts is None:
         design_opts = DesignOptions()
@@ -1228,6 +1390,7 @@ def robustness_report(
     _L_eff, _r2_df = _tested_power_inputs(X, _p_names, formula, design_df, power_cfg)
     n = int(X.shape[0])
     jitter = design_opts.xtx_jitter
+    _sp_eval = _split_plot_eval("robustness_report", design_df, design_opts, _p_names)
     mode = "contrast" if isinstance(power_cfg, PowerContrastConfig) else "r2"
     power_target = float(power_cfg.power)
 
@@ -1266,21 +1429,12 @@ def robustness_report(
     # Nominal power at configured assumptions                              #
     # ------------------------------------------------------------------ #
     if mode == "contrast":
-        nominal_pwr, _ = contrast_power(
-            L=_L_eff,
-            delta=power_cfg.delta,
-            X=X,
-            sigma=power_cfg.sigma,
-            alpha=power_cfg.alpha,
-            jitter=jitter,
+        nominal_pwr, _ = _design_contrast_power(
+            _sp_eval, _L_eff, power_cfg.delta, X, power_cfg.sigma, power_cfg.alpha, jitter
         )
     else:
-        nominal_pwr, _ = global_r2_power(
-            r2_target=power_cfg.r2_target,
-            X=X,
-            alpha=power_cfg.alpha,
-            lambda_mode=power_cfg.lambda_mode,
-            df_num=_r2_df,
+        nominal_pwr, _ = _design_r2_power(
+            _sp_eval, power_cfg.r2_target, X, power_cfg.alpha, power_cfg.lambda_mode, _r2_df, jitter
         )
 
     # ------------------------------------------------------------------ #
@@ -1290,13 +1444,14 @@ def robustness_report(
     effect_rows = []
     for ev in effect_vals:
         if mode == "contrast":
-            pwr, lam = contrast_power(
-                L=_L_eff,
-                delta=power_cfg.delta * float(ev),  # scale the nominal delta
-                X=X,
-                sigma=power_cfg.sigma,
-                alpha=power_cfg.alpha,
-                jitter=jitter,
+            pwr, lam = _design_contrast_power(
+                _sp_eval,
+                _L_eff,
+                power_cfg.delta * float(ev),
+                X,
+                power_cfg.sigma,
+                power_cfg.alpha,
+                jitter,
             )
             effect_rows.append(
                 {
@@ -1306,12 +1461,8 @@ def robustness_report(
                 }
             )
         else:
-            pwr, lam = global_r2_power(
-                r2_target=float(ev),
-                X=X,
-                alpha=power_cfg.alpha,
-                lambda_mode=power_cfg.lambda_mode,
-                df_num=_r2_df,
+            pwr, lam = _design_r2_power(
+                _sp_eval, float(ev), X, power_cfg.alpha, power_cfg.lambda_mode, _r2_df, jitter
             )
             effect_rows.append(
                 {
@@ -1331,13 +1482,8 @@ def robustness_report(
         sigma_vals = np.linspace(sigma_range[0], sigma_range[1], sigma_points)
         sigma_rows = []
         for sigma in sigma_vals:
-            pwr, lam = contrast_power(
-                L=_L_eff,
-                delta=power_cfg.delta,
-                X=X,
-                sigma=float(sigma),
-                alpha=power_cfg.alpha,
-                jitter=jitter,
+            pwr, lam = _design_contrast_power(
+                _sp_eval, _L_eff, power_cfg.delta, X, float(sigma), power_cfg.alpha, jitter
             )
             sigma_rows.append(
                 {
@@ -1355,21 +1501,18 @@ def robustness_report(
     alpha_rows = []
     for alpha in alpha_vals:
         if mode == "contrast":
-            pwr, lam = contrast_power(
-                L=_L_eff,
-                delta=power_cfg.delta,
-                X=X,
-                sigma=power_cfg.sigma,
-                alpha=float(alpha),
-                jitter=jitter,
+            pwr, lam = _design_contrast_power(
+                _sp_eval, _L_eff, power_cfg.delta, X, power_cfg.sigma, float(alpha), jitter
             )
         else:
-            pwr, lam = global_r2_power(
-                r2_target=power_cfg.r2_target,
-                X=X,
-                alpha=float(alpha),
-                lambda_mode=power_cfg.lambda_mode,
-                df_num=_r2_df,
+            pwr, lam = _design_r2_power(
+                _sp_eval,
+                power_cfg.r2_target,
+                X,
+                float(alpha),
+                power_cfg.lambda_mode,
+                _r2_df,
+                jitter,
             )
         alpha_rows.append(
             {
@@ -1817,6 +1960,7 @@ def power_curve_by_n_multiresponse(
     from .utils import validate_factors, normalize_factors
     from .power import eval_response_power, combine_powers as _combine
 
+    warn_split_plot_ignored("power_curve_by_n_multiresponse", design_opts)
     if design_opts is None:
         design_opts = DesignOptions()
 
@@ -2035,6 +2179,7 @@ def multiresponse_sensitivity(
     from .config import PowerR2Config as _PowerR2Config
     from .power import combine_powers as _combine
 
+    warn_split_plot_ignored("multiresponse_sensitivity", design_opts)
     if design_opts is None:
         design_opts = DesignOptions()
 

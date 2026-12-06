@@ -34,6 +34,7 @@ from .candidate import build_search_candidate, _is_continuous_spec, spec_cat_col
 from .utils import normalize_factors, FactorSpec
 from .model_matrix import build_model_matrix
 from .iopt_search import build_i_opt_design_with_idx
+from .split_plot import warn_split_plot_ignored
 from .power import contrast_power, global_r2_power, glm_contrast_power
 from .diag_metrics import compute_design_metrics
 
@@ -82,7 +83,9 @@ def power_curve_by_n(
     n_points : int, default 20
         Number of n values to evaluate (evenly spaced or log-spaced).
     design_opts : DesignOptions, optional
-        Design generation options.
+        Design generation options.  ``split_plot`` is not supported here: the
+        designs are built completely randomized, and a ``UserWarning`` is
+        issued if ``split_plot`` is set.  Use ``power_curve_by_wp`` instead.
     plot : bool, default False
         If True and matplotlib available, return a figure object.
     figsize : tuple, default (8, 5)
@@ -106,6 +109,7 @@ def power_curve_by_n(
     if n_points <= 0:
         raise ValueError("n_points must be > 0")
 
+    warn_split_plot_ignored("power_curve_by_n", design_opts)
     if design_opts is None:
         design_opts = DesignOptions()
 
@@ -338,7 +342,9 @@ def power_curve_by_effect(
     effect_points : int, default 30
         Number of effect sizes to evaluate.
     design_opts : DesignOptions, optional
-        Design generation options.
+        Design generation options.  ``split_plot`` is not supported here: the
+        designs are built completely randomized, and a ``UserWarning`` is
+        issued if ``split_plot`` is set.  Use ``power_curve_by_wp`` instead.
     plot : bool, default False
         If True and matplotlib available, return a figure object.
     figsize : tuple, default (8, 5)
@@ -360,6 +366,7 @@ def power_curve_by_effect(
     if effect_points <= 0:
         raise ValueError("effect_points must be > 0")
 
+    warn_split_plot_ignored("power_curve_by_effect", design_opts)
     if design_opts is None:
         design_opts = DesignOptions()
 
@@ -581,7 +588,9 @@ def power_surface_2d(
     grid_points : int, default 20
         Points along each axis (total evaluations = grid_points²).
     design_opts : DesignOptions, optional
-        Design generation options.
+        Design generation options.  ``split_plot`` is not supported here: the
+        designs are built completely randomized, and a ``UserWarning`` is
+        issued if ``split_plot`` is set.  Use ``power_curve_by_wp`` instead.
     n : int, optional
         Sample size at which to evaluate the surface when neither
         ``param1`` nor ``param2`` is ``'n'`` — typically the ``n``
@@ -638,6 +647,7 @@ def power_surface_2d(
             "PowerR2Config uses R² directly and does not depend on sigma."
         )
 
+    warn_split_plot_ignored("power_surface_2d", design_opts)
     if design_opts is None:
         design_opts = DesignOptions()
 
