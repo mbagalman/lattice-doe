@@ -385,5 +385,6 @@ class TestSR31SurfacePreallocationGuards:
                 "~ C(g)", {"g": [0, 1, 2]}, self._cfg(), "n", (4, 20),
                 "effect", (0.5, 2.0), grid_points=4,
                 design_opts=DesignOptions(random_state=0, starts=1,
-                                          candidate_points=50),
+                                          candidate_points=50,
+                                          preallocate_categorical=False),
             )

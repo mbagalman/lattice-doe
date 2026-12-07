@@ -305,7 +305,9 @@ def build_design_opts(
         parallel_seed_stride=int(d.get("parallel_seed_stride", 10000)),
         workers=d.get("workers"),  # None is valid
         block_factor_name=str(d.get("block_factor_name", "Block")),
-        preallocate_categorical=bool(d.get("preallocate_categorical", False)),
+        preallocate_categorical=(
+            None if d.get("preallocate_categorical") is None else bool(d["preallocate_categorical"])
+        ),
         alloc_min_per_cell=int(d.get("alloc_min_per_cell", 1)),
     )
 

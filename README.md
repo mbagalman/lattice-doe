@@ -501,7 +501,7 @@ lattice --template glm-poisson  > glm_config.yml
 | `power` | float | `0.80` | Target power |
 | `sigma` | float | `1.0` | Residual standard deviation |
 | `max_n` | int | `2000` | Hard cap on sample size search |
-| `tol_power` | float | `1e-3` | Convergence tolerance |
+| `tol_power` | float | `1e-3` | Allowed shortfall: a design with power ≥ `power - tol_power` counts as meeting the target (see note below) |
 | `max_iter` | int | `200` | Max n-search iterations |
 
 ### `PowerR2Config`
@@ -513,7 +513,7 @@ lattice --template glm-poisson  > glm_config.yml
 | `power` | float | `0.80` | Target power |
 | `max_n` | int | `2000` | Hard cap on sample size search |
 | `lambda_mode` | `"n"` \| `"n_minus_p"` | `"n"` | Noncentrality convention |
-| `tol_power` | float | `1e-3` | Convergence tolerance |
+| `tol_power` | float | `1e-3` | Allowed shortfall: a design with power ≥ `power - tol_power` counts as meeting the target (see note below) |
 | `max_iter` | int | `200` | Max n-search iterations |
 
 ### `PowerGLMContrastConfig`
@@ -528,8 +528,12 @@ lattice --template glm-poisson  > glm_config.yml
 | `alpha` | float | `0.05` | Significance level |
 | `power` | float | `0.80` | Target power |
 | `max_n` | int | `2000` | Hard cap on sample size search |
-| `tol_power` | float | `1e-3` | Convergence tolerance |
+| `tol_power` | float | `1e-3` | Allowed shortfall: a design with power ≥ `power - tol_power` counts as meeting the target (see note below) |
 | `max_iter` | int | `200` | Max n-search iterations |
+
+**A note on `tol_power`, for all three power configs:**
+
+> **"Target met" allows a small tolerance.** The search returns the smallest design whose power is at least `power - tol_power`. With the default `tol_power=1e-3`, a design at 79.9% power counts as meeting an 80% target: `report["target_met"]` is `True` and no warning is raised, even though `report["achieved_power"]` reads 0.799. The cost of closing the gap is usually one or two runs. If you need `achieved_power >= power` strictly, set a tiny tolerance, for example `PowerContrastConfig(..., tol_power=1e-9)`.
 
 ### `DesignOptions`
 
@@ -557,6 +561,7 @@ lattice --template glm-poisson  > glm_config.yml
 | `constraint_expr` | str \| None | `None` | Row-level feasibility filter as a string expression (YAML/JSON-friendly alternative to `constraint_func`; see [Feasibility constraints](#candidate-set--algorithm-details)) |
 | `n_blocks` | int \| None | `None` | Number of blocks (≥ 2 enables blocking; `None` / `0` = unblocked) |
 | `split_plot` | `SplitPlotOptions` \| None | `None` | Split-plot configuration for hard-to-change factors (see [Split-Plot Designs](#split-plot-designs-hard-to-change-factors)) |
+| `preallocate_categorical` | bool \| None | `None` | Allocate runs across categorical cells, which allows replicated runs. `None` = automatic: on when every factor is categorical (an A/B test, for example), off otherwise. `True`/`False` force it |
 
 **Parallel starts note:** On macOS and Windows, set `workers > 1` only inside `if __name__ == "__main__":` (standard `multiprocessing` requirement).
 
@@ -592,7 +597,7 @@ Key metrics from the design search:
 | `df_denom` | Denominator degrees of freedom |
 | `alpha` | Significance level used |
 | `target_power` | Requested power |
-| `achieved_power` | Power of the returned design |
+| `achieved_power` | Power of the returned design. May be up to `tol_power` (default 0.001) below `target_power` and still count as met |
 | `noncentrality_lambda` | Noncentrality parameter λ |
 | `criterion` | Optimality criterion |
 | `algo` | Search algorithm used |

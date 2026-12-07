@@ -301,7 +301,8 @@ class DesignOptionsModel(StrictRequestModel):
         ),
     )
     # Categorical pre-allocation
-    preallocate_categorical: bool = False
+    # None = automatic: on when every factor is categorical.
+    preallocate_categorical: Optional[bool] = None
     alloc_min_per_cell: int = Field(1, ge=1)
     alloc_max_per_cell: Optional[int] = Field(None, ge=1)
     # Split-plot (hard-to-change factor) designs

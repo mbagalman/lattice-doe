@@ -223,7 +223,7 @@ class TestPowerCurveByN:
             delta=[1.0, 1.0],
             sigma=1.0,
         )
-        opts = DesignOptions(random_state=0, starts=2)
+        opts = DesignOptions(random_state=0, starts=2, preallocate_categorical=False)
         with pytest.raises(ValueError, match="exceeds the candidate set size"):
             power_curve_by_n(
                 "1 + C(g)",
@@ -4631,3 +4631,113 @@ class TestGLMInCurveAnnotations:
                 param2_range=(0.01, 0.10),
                 n=12,
             )
+
+
+
+class TestAllCategoricalAutoReplication:
+    """An all-categorical model (e.g. an A/B test) needs replicated runs.
+
+    preallocate_categorical defaults to None (automatic): on when every factor
+    is categorical, so the default options produce a powered design. It used
+    to default to False, and the search failed with advice to raise
+    candidate_points, which cannot help: the candidates are the level
+    combinations.
+    """
+
+    FORMULA = "~ 1 + Film"
+    FACTORS = {"Film": ["A", "B"]}
+
+    def _cfg(self, **kw):
+        return PowerContrastConfig(
+            L=np.array([[0.0, 1.0]]),
+            delta=np.array([2.5]),
+            power=0.80,
+            sigma=2.0,
+            max_n=200,
+            **kw,
+        )
+
+    def test_default_options_replicate(self):
+        res = find_optimal_design(self.FORMULA, self.FACTORS, self._cfg())
+        # Matches the two-sample t-test: 23 units for d = 1.25 at 80% power.
+        assert res["report"]["n"] == 23
+        assert res["report"]["achieved_power"] >= 0.80
+        assert sorted(res["design_df"]["Film"].value_counts().tolist()) == [11, 12]
+
+    def test_explicit_true_matches_default(self):
+        auto = find_optimal_design(self.FORMULA, self.FACTORS, self._cfg())
+        forced = find_optimal_design(
+            self.FORMULA, self.FACTORS, self._cfg(), DesignOptions(preallocate_categorical=True)
+        )
+        assert auto["report"]["n"] == forced["report"]["n"]
+
+    def test_explicit_false_errors_and_points_to_the_option(self):
+        with pytest.raises(ValueError, match="preallocate_categorical=True") as exc:
+            find_optimal_design(
+                self.FORMULA,
+                self.FACTORS,
+                self._cfg(),
+                DesignOptions(preallocate_categorical=False),
+            )
+        assert "candidate_points" not in str(exc.value)
+
+    def test_resolution_rules(self):
+        from lattice_doe.config import SplitPlotOptions
+
+        opts = DesignOptions()
+        assert opts.preallocate_categorical is None
+        cat = {"A": ["x", "y"], "B": ["p", "q", "r"]}
+        mixed = {"A": ["x", "y"], "T": (0.0, 1.0)}
+        assert opts.with_resolved_preallocation(cat).preallocate_categorical is True
+        assert opts.with_resolved_preallocation(mixed).preallocate_categorical is False
+        assert opts.preallocate_categorical is None  # never mutated
+        # Explicit choices are kept.
+        off = DesignOptions(preallocate_categorical=False)
+        assert off.with_resolved_preallocation(cat) is off
+        on = DesignOptions(preallocate_categorical=True)
+        assert on.with_resolved_preallocation(mixed) is on
+        # Split-plot designs are left alone.
+        sp = DesignOptions(split_plot=SplitPlotOptions(htc_factors=["A"], n_whole_plots=4))
+        assert sp.with_resolved_preallocation(cat).preallocate_categorical is False
+
+    def test_mixed_factors_unchanged_by_default(self):
+        formula = "~ 1 + A + T"
+        factors = {"A": ["x", "y"], "T": (0.0, 1.0)}
+        cfg = PowerR2Config(r2_target=0.4, power=0.80, max_n=100)
+        base = DesignOptions(candidate_points=200, starts=2, random_state=5)
+        off = DesignOptions(
+            candidate_points=200, starts=2, random_state=5, preallocate_categorical=False
+        )
+        a = find_optimal_design(formula, factors, cfg, base)
+        b = find_optimal_design(formula, factors, cfg, off)
+        assert a["report"]["n"] == b["report"]["n"]
+        pd.testing.assert_frame_equal(a["design_df"], b["design_df"])
+
+    def test_yaml_request_default_is_automatic(self):
+        from lattice_doe._request_builder import build_design_opts
+
+        assert build_design_opts({}).preallocate_categorical is None
+        for flag in (False, True):
+            opts = build_design_opts({"preallocate_categorical": flag})
+            assert opts.preallocate_categorical is flag
+
+
+class TestPowerToleranceSemantics:
+    """A design within tol_power below the target counts as meeting it."""
+
+    FORMULA = "~ 1 + Film"
+    FACTORS = {"Film": ["A", "B"]}
+
+    def _run(self, **kw):
+        cfg = PowerContrastConfig(
+            L=np.array([[0.0, 1.0]]), delta=np.array([2.5]), power=0.80, sigma=2.0, max_n=200, **kw
+        )
+        return find_optimal_design(self.FORMULA, self.FACTORS, cfg)["report"]
+
+    def test_loose_tolerance_accepts_a_shortfall_as_met(self):
+        strict = self._run(tol_power=1e-9)
+        loose = self._run(tol_power=0.05)
+        assert strict["achieved_power"] >= 0.80
+        assert loose["n"] < strict["n"]
+        assert 0.75 <= loose["achieved_power"] < 0.80
+        assert loose["target_met"] is True

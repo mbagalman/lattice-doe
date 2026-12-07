@@ -17,8 +17,9 @@ from __future__ import annotations
 import ast as _ast
 import math as _math
 import warnings as _warnings
+import dataclasses
 from dataclasses import dataclass, field
-from typing import Callable, List, Optional, Literal, Union
+from typing import Any, Callable, List, Optional, Literal, Union
 import numpy as np  # core dependency
 
 # Runtime import (not TYPE_CHECKING): typing.get_type_hints() on DesignOptions
@@ -241,7 +242,12 @@ class PowerContrastConfig:
     sigma : float
         Residual standard deviation.
     tol_power : float, default 1e-3
-        Tolerance around target power.
+        How far below ``power`` a design may fall and still count as meeting
+        the target.  The search returns the smallest design whose power is at
+        least ``power - tol_power``, and reports ``target_met=True`` for it.
+        With the defaults, a design with 79.9% power satisfies an 80% target,
+        so ``achieved_power`` can read slightly under the target.  For a strict
+        guarantee, set a small value such as ``tol_power=1e-9``.
     max_iter : int, default 200
         Maximum iterations for n-search.
     max_n : int, default 2000
@@ -358,7 +364,12 @@ class PowerR2Config:
     power : float
         Desired statistical power.
     tol_power : float, default 1e-3
-        Tolerance around target power.
+        How far below ``power`` a design may fall and still count as meeting
+        the target.  The search returns the smallest design whose power is at
+        least ``power - tol_power``, and reports ``target_met=True`` for it.
+        With the defaults, a design with 79.9% power satisfies an 80% target,
+        so ``achieved_power`` can read slightly under the target.  For a strict
+        guarantee, set a small value such as ``tol_power=1e-9``.
     max_iter : int, default 200
         Maximum iterations for n-search.
     max_n : int, default 2000
@@ -666,7 +677,7 @@ class DesignOptions:
     xtx_jitter: float = 1e-8
 
     # Categorical pre-allocation (Enhancement 26)
-    preallocate_categorical: bool = False
+    preallocate_categorical: Optional[bool] = None
     alloc_min_per_cell: int = 1
     alloc_max_per_cell: Optional[int] = None
     alloc_wynn_max_iter: int = 500
@@ -685,6 +696,27 @@ class DesignOptions:
     constraint_expr: Optional[str] = field(default=None, repr=False)
     workers: Optional[int] = None
     parallel_seed_stride: int = 10_000
+
+    def with_resolved_preallocation(self, factors: Any) -> "DesignOptions":
+        """Return options with ``preallocate_categorical`` resolved to True/False.
+
+        ``None`` (the default) means automatic: replication through categorical
+        pre-allocation is switched on when *every* factor is categorical, where
+        the candidate set is just the level combinations and a design larger
+        than that needs repeated runs (an A/B test, for example). It stays off
+        when any factor is continuous and for split-plot designs. An explicit
+        ``True`` or ``False`` is returned unchanged. ``self`` is never mutated.
+        """
+        if self.preallocate_categorical is not None:
+            return self
+        from .candidate import spec_cat_cols
+
+        auto = (
+            bool(factors)
+            and self.split_plot is None
+            and len(spec_cat_cols(factors)) == len(factors)
+        )
+        return dataclasses.replace(self, preallocate_categorical=auto)
 
     def __post_init__(self):
         if not isinstance(self.random_state, int) or isinstance(self.random_state, bool):
@@ -865,7 +897,12 @@ class PowerGLMContrastConfig:
     power : float, default 0.80
         Desired statistical power.
     tol_power : float, default 1e-3
-        Convergence tolerance for the n-search.
+        How far below ``power`` a design may fall and still count as meeting
+        the target.  The search returns the smallest design whose power is at
+        least ``power - tol_power``, and reports ``target_met=True`` for it.
+        With the defaults, a design with 79.9% power satisfies an 80% target,
+        so ``achieved_power`` can read slightly under the target.  For a strict
+        guarantee, set a small value such as ``tol_power=1e-9``.
     max_iter : int, default 200
         Maximum n-search iterations.
     max_n : int, default 2000

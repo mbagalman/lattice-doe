@@ -1966,6 +1966,7 @@ def power_curve_by_n_multiresponse(
 
     # Resolve discriminated factor-spec dict forms before validation (UX-5).
     factors = normalize_factors(factors, formula)
+    design_opts = design_opts.with_resolved_preallocation(factors)
     validate_factors(factors)
 
     n_min, n_max = int(n_range[0]), int(n_range[1])
@@ -2010,7 +2011,7 @@ def power_curve_by_n_multiresponse(
         workers=design_opts.workers,
         parallel_seed_stride=design_opts.parallel_seed_stride,
         jitter=design_opts.xtx_jitter,
-        preallocate_categorical=design_opts.preallocate_categorical,
+        preallocate_categorical=bool(design_opts.preallocate_categorical),
         alloc_min_per_cell=design_opts.alloc_min_per_cell,
         alloc_max_per_cell=design_opts.alloc_max_per_cell,
         alloc_wynn_max_iter=design_opts.alloc_wynn_max_iter,
@@ -2193,6 +2194,7 @@ def multiresponse_sensitivity(
 
     # Resolve discriminated factor-spec dict forms before validation (UX-5).
     factors = normalize_factors(factors, formula)
+    design_opts = design_opts.with_resolved_preallocation(factors)
     validate_factors(factors)
 
     if sigma_range[0] <= 0 or sigma_range[1] <= 0:
@@ -2228,7 +2230,7 @@ def multiresponse_sensitivity(
         workers=design_opts.workers,
         parallel_seed_stride=design_opts.parallel_seed_stride,
         jitter=design_opts.xtx_jitter,
-        preallocate_categorical=design_opts.preallocate_categorical,
+        preallocate_categorical=bool(design_opts.preallocate_categorical),
         alloc_min_per_cell=design_opts.alloc_min_per_cell,
         alloc_max_per_cell=design_opts.alloc_max_per_cell,
         alloc_wynn_max_iter=design_opts.alloc_wynn_max_iter,
