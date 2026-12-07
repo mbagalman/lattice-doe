@@ -61,7 +61,11 @@ class TestCommittedNotebook:
 
 @pytest.mark.slow
 @pytest.mark.parametrize("path", NOTEBOOKS, ids=lambda p: p.name)
-def test_notebook_executes_from_scratch(path):
+def test_notebook_executes_from_scratch(path, monkeypatch):
+    # The kernel inherits this process's environment. Importing streamlit (which
+    # other tests in a full run do) sets MPLBACKEND=Agg, and ipykernel only picks
+    # the inline backend when MPLBACKEND is unset, so charts would not render.
+    monkeypatch.delenv("MPLBACKEND", raising=False)
     nbformat = pytest.importorskip("nbformat")
     nbclient = pytest.importorskip("nbclient")
     pytest.importorskip("ipykernel")
