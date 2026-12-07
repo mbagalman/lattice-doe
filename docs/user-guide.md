@@ -1052,36 +1052,35 @@ The practical consequence: when you specify a minimum detectable effect for a GL
 
 ---
 
-#### 5.2 The Fisher-weight approximation
+#### 5.2 How GLM power is calculated
 
-Computing a fully local D- or I-optimal GLM design in complete generality requires knowing the true parameter vector β before the experiment — which you do not. The common practical resolution is a **locally optimal design** evaluated at a nominal operating point.
-
-This package uses the **Fisher-weight (constant-weight) approximation**: the information contributed by run *i* is weighted by the GLM variance evaluated at the null baseline, giving a scalar weight w applied uniformly to every design point:
+In a linear model every run is equally informative. With a binary or count outcome it is not: how much a run tells you depends on its expected response. A patient with a 50% chance of responding carries more information than one with a 5% chance. For run *i* with expected response μᵢ, the weight is
 
 ```
-w = p₀(1 − p₀)    for binomial (evaluated at null baseline probability p₀)
-w = μ₀             for Poisson  (evaluated at null baseline count rate μ₀)
+wᵢ = μᵢ(1 − μᵢ)    for binomial
+wᵢ = μᵢ             for Poisson
 ```
 
-The scaled information matrix is then:
+The power calculation uses these weights **under the alternative**, that is, at the response each run would have if the effect you specified were real:
 
 ```
-M = w · X'X
+λ = δᵀ [L (X'WX)⁻¹ Lᵀ]⁺ δ,     W = diag(w₁, …, wₙ)
 ```
 
-Because w is a positive scalar, it cancels from all three optimality criteria (I, D, A) — the criterion ratios are unchanged by a constant scaling of M. This means **the Fedorov exchange that optimises I, D, or A for a GLM design is structurally identical to the corresponding OLS exchange**. Only the power calculation changes: the noncentrality parameter for the Wald chi-square test becomes:
+For a two-group comparison this reduces to the familiar two-proportion sample-size formula, with the variance taken at each group's own rate.
 
-```
-λ = w · δᵀ [L (X'X)⁻¹ Lᵀ]⁺ δ
-```
+**Where the expected responses come from.** You supply `baseline`, `L` and `delta`. The package takes the smallest coefficient change that produces the stated effect (`β = L⁺δ`) and anchors it so that the mean equals `baseline` at the **reference point**: the first level of every categorical factor, and for every continuous factor the value 0, or the bound nearest 0 when its range does not include 0. So:
 
-**When is this approximation accurate?** The constant-weight approximation is reliable when:
-- The factor effects (slopes β) are small relative to the baseline: the true per-point weight `wᵢ = p(xᵢ)(1 − p(xᵢ))` does not vary much across the design region.
-- The baseline is not at an extreme of the response scale (far from 0 or 1 for binomial; not near 0 for Poisson).
+- in an A/B test, `baseline` is the rate in the control (first-listed) group;
+- in a dose-response study with doses from 0 to 40 mg, it is the rate at 0 mg;
+- for a factor coded −1 to +1, it is the rate at the centre;
+- for a factor that runs from 200 to 250, it is the rate at 200.
 
-It becomes less accurate when slopes are large, because the response surface curves strongly and the operating weights `wᵢ` vary substantially across runs. For such cases, the package's power estimates are approximate; validation by simulation is advisable before committing to a run schedule.
+**The design search does not use the weights.** Designs are chosen by the ordinary I/D/A criteria, exactly as for a linear model, and the chosen design is then evaluated with the calculation above. The power is right for the design you get; the design itself is not re-optimised for the unequal weights.
 
-> **A note on the approximation scope.** This limitation is documented in the `PowerGLMContrastConfig` docstring and in the README. Chapter 5 of Goos & Jones (2011) discusses alternative approaches for cases where the approximation is unsatisfactory.
+**How accurate is it?** This is a large-sample (Wald) approximation. In simulation checks it is typically within a point or two of the true power. Check by simulation for small studies, for rates near 0 or 1, and for very large effects (the examples gallery shows how). When a contrast involves several coefficients at once, how the effect is shared among them, and so the rates at in-between design points, is a convention the contrast alone does not determine.
+
+**The older calculation.** Before version 0.2 every run was given the weight at `baseline` (`λ = w · δᵀ[L(X'X)⁻¹Lᵀ]⁺δ` with `w = p₀(1 − p₀)` or `μ₀`). That is accurate only for small effects. It asked for too many runs when the effect moved the response toward 50% and too few when it moved away: for a 20% → 30% A/B test it gave 674 visitors and for 30% → 20% it gave 514, where the two-proportion formula gives about 582 for both. Pass `weights="null"` to `PowerGLMContrastConfig` to reproduce old numbers.
 
 ---
 
@@ -1095,7 +1094,7 @@ from lattice_doe import PowerGLMContrastConfig
 power_cfg = PowerGLMContrastConfig(
     L=[[0, 1, 0]],           # contrast matrix: same as PowerContrastConfig
     delta=[1.099],            # effect on the link scale (log-odds or log-rate)
-    baseline=0.25,            # null operating point on the response scale
+    baseline=0.25,            # response at the reference point, on the response scale
     family="binomial",        # "binomial" or "poisson"
     link=None,                # None → canonical link (logit for binomial, log for Poisson)
     alpha=0.05,
@@ -1104,7 +1103,9 @@ power_cfg = PowerGLMContrastConfig(
 )
 ```
 
-**`baseline`** is the null operating point expressed on the **response scale** — not the link scale. For binomial, it is a probability strictly between 0 and 1. For Poisson, it is a positive expected count. The Fisher weight is computed from this value internally.
+**`baseline`** is the expected response at the reference point (section 5.2), expressed on the **response scale** — not the link scale. For binomial, it is a probability strictly between 0 and 1. For Poisson, it is a positive expected count.
+
+**`weights`** (default `"alternative"`) chooses where the variance is evaluated for the power calculation. Leave it alone unless you need to reproduce numbers from before version 0.2, in which case pass `weights="null"`.
 
 **`family`** selects the response distribution. `"binomial"` uses the Bernoulli variance function and defaults to the logit link; `"poisson"` uses the Poisson variance function and defaults to the log link.
 
@@ -1187,13 +1188,13 @@ delta  = logit(p1) - logit(p0)
 print(f"logit({p0}) = {logit(p0):.4f}")   # −1.0986
 print(f"logit({p1}) = {logit(p1):.4f}")   # 0.0000
 print(f"delta (log-odds) = {delta:.4f}")   # 1.0986
-print(f"Fisher weight w  = {p0*(1-p0):.4f}")  # 0.1875
+print(f"Fisher weight w  = {p0*(1-p0):.4f}")  # 0.1875, the weight at the baseline
 
 # ── 3. Set up GLM power config ─────────────────────────────────────────────
 power_cfg = PowerGLMContrastConfig(
     L=[[0, 1, 0]],   # test H₀: β_Dose = 0  (column index 1)
     delta=[delta],   # log-odds effect of 1.099 ≈ doubling of odds
-    baseline=p0,     # null operating point on the probability scale
+    baseline=p0,     # response rate at Dose = 0 (the reference point)
     family="binomial",
     link=None,       # canonical link: logit
     alpha=0.05,
@@ -1234,26 +1235,26 @@ logit(0.50) =  0.0000
 delta (log-odds) = 1.0986
 Fisher weight w  = 0.1875
 
-Minimum n: 44
-Achieved power: 0.7997
-Noncentrality λ: 7.8425
-F-test df: (1, 41)
+Minimum n: 61
+Achieved power: 0.7996
+Noncentrality λ: 7.8403
+F-test df: (1, 58)
 
 Design (first 6 runs):
-   Dose  PatientAge
-0 -0.998      0.018
-1 -0.991     -0.062
-2 -0.985      0.114
-3 -0.979     -0.030
-4 -0.963      0.084
-5 -0.957     -0.119
+    Dose  PatientAge
+0  0.984       0.723
+1  0.951      -0.907
+2 -0.812       0.855
+3  0.677       0.915
+4  0.934      -0.861
+5  0.833       0.947
 ```
 
 **Interpreting the results.**
 
-The design requires **44 runs**. Compare this to a naive back-of-envelope calculation using a Gaussian formula: if you incorrectly plugged in σ = √(p₀(1−p₀)) = √0.1875 ≈ 0.433 as the "standard deviation" and used a t-test power formula, you would get a different n — one that ignores the non-constant variance of the binomial and the nonlinearity of the logit link. The GLM calculation accounts for both.
+The design requires **61 runs**. `baseline=0.25` applies at the reference point, which for factors coded −1 to +1 is the centre (Dose = 0). With a slope of 1.099 log-odds per unit of dose, the expected response runs from about 10% at Dose = −1, through 25% at 0, to 50% at +1. Runs at the low end are the least informative, because a 10% response rate has little variance to work with, and the calculation accounts for that. (The pre-0.2 calculation gave every run the weight of a 25% response and reported 44 runs, which was too few.) A Gaussian back-of-envelope calculation with σ = √(p₀(1−p₀)) would make the same mistake: it ignores that the variance of a binary outcome changes across the design.
 
-The design places all runs near the extremes of the Dose range (−1 and +1), which is optimal for estimating the dose slope — the same pattern seen in Chapter 3 for the Concentration slope. PatientAge values scatter across the range because the design needs to estimate the PatientAge coefficient as well, even though it is not the primary contrast being tested.
+The design places its runs near the extremes of the Dose and PatientAge ranges, the same pattern seen in Chapter 3 for a slope: the ends of the range are where a straight-line effect shows most clearly. PatientAge is spread across both ends because the design needs to estimate its coefficient as well, even though it is not the contrast being tested.
 
 **Using the CLI template.** The package includes a starter YAML for binomial GLM designs:
 
@@ -1349,32 +1350,32 @@ log(0.4) =  0.1823
 delta (log-rate) = 0.6931
 Fisher weight w  = 0.8000
 
-Minimum n: 25
-Achieved power: 0.8076
-Noncentrality λ: 8.0036
-F-test df: (1, 21)
+Minimum n: 30
+Achieved power: 0.8031
+Noncentrality λ: 7.9105
+F-test df: (1, 26)
 
 Design (all runs):
     Temperature  DwellTime
-0        -0.998     -0.922
-1        -0.988     -0.998
-2        -0.937      0.870
-3        -0.920      0.924
-4         0.886      0.935
-5         0.901     -0.999
-6         0.960     -0.916
+0        -0.897     -0.932
+1        -0.982      0.806
+2        -0.769     -0.985
+3         0.934     -0.861
+4         0.900     -0.913
+5        -0.920      0.924
+6         0.885     -0.942
 7         0.983      0.975
-...      (25 runs total, all at extreme Temperature values)
+...      (30 runs total, all at extreme Temperature values)
 ```
 
-**Comparing the two GLM examples.** The binomial example needed 44 runs; the Poisson example needs only 25. The key difference is the Fisher weight:
+**Comparing the two GLM examples.** The binomial example needed 61 runs; the Poisson example needs only 30. The main difference is how informative each run is. The weights at the baseline give a feel for it:
 
 | Example | Family | Baseline | Fisher weight w |
 |---|---|---|---|
 | Dose-response | Binomial | p₀ = 0.25 | w = 0.25 × 0.75 = **0.1875** |
 | Defect count | Poisson | μ₀ = 0.8 | w = **0.800** |
 
-The Poisson process has a substantially larger Fisher weight — each observation carries more information about the rate parameter — so fewer runs are needed to achieve the same power. This is the formal expression of the intuition that count data (which can exceed 1) is generally more informative per observation than binary data.
+The Poisson process has a substantially larger weight — each observation carries more information about the rate parameter — so fewer runs are needed to achieve the same power. (The power calculation itself uses each run's own weight under the alternative, not the single baseline value; see section 5.2.) This is the formal expression of the intuition that count data (which can exceed 1) is generally more informative per observation than binary data.
 
 Both designs concentrate runs at the extreme values of the primary factor (Dose or Temperature), for the same reason established in Chapter 3: estimating a linear slope on the link scale is most efficient at the extremes of the factor range.
 
@@ -3188,7 +3189,7 @@ For the contrast, choose **Matrix mode** and enter:
 - L: `0 1 0` (tests the Dose main effect, the second column)
 - δ: `1.0` (minimum detectable log-odds change)
 
-The page shows the effective Fisher weight w = p₀(1 − p₀) = 0.20 × 0.80 = **0.16** and the noncentrality contribution λ = w × δ² = 0.16 for a reminder of the scale.
+The page shows the Fisher weight at the baseline, w = p₀(1 − p₀) = 0.20 × 0.80 = **0.16**, as a reminder of the scale. The power calculation uses each run's own weight under the alternative (section 5.2).
 
 Common power settings:
 - α = 0.05, target power = 0.80, σ = 1.0 (placeholder — ignored for GLM), max n = 300
@@ -6479,8 +6480,8 @@ detectable effect matters.
 #### 19.4 Power vs. baseline (GLM): `power_curve_by_baseline`
 
 For GLM designs (binomial or Poisson responses), power depends heavily on the
-baseline event probability or rate because the Fisher information weight
-`w = p₀(1 − p₀)` (binomial) or `w = μ₀` (Poisson) changes with the baseline.
+baseline event probability or rate, because how informative each run is
+(`μ(1 − μ)` for binomial, `μ` for Poisson) changes with the baseline.
 `power_curve_by_baseline` holds the design fixed and sweeps the baseline.
 
 ```python
@@ -6509,8 +6510,10 @@ df_baseline = power_curve_by_baseline(
 ```
 
 **Key behaviour.**
-For binomial models, power peaks near baseline = 0.5 (maximum Fisher information
-weight) and drops toward 0 as baseline approaches 0 or 1.
+For binomial models, power is highest when the expected responses across the
+design sit around 50% and drops toward 0 as they approach 0 or 1. With a sizeable
+effect the peak is therefore not at baseline = 0.5 but where the baseline and the
+shifted rate straddle 50%.
 If the true baseline probability is far from the assumed value, power can fall
 significantly below the target — use this curve to understand that risk before
 committing to a sample size.
@@ -6758,9 +6761,9 @@ coded units (−1 to 1) and the 10% improvement corresponds to a coefficient of 
 rather than 1.0, the design is sized for the wrong target.
 
 **GLM baseline probability.** For a binomial endpoint, power depends on the
-baseline event rate p₀ through the Fisher information weight w = p₀(1 − p₀).
-A rate assumed to be 0.30 that turns out to be 0.15 cuts the weight in half,
-roughly halving λ.
+baseline event rate p₀, because a run with expected response μ carries
+information in proportion to μ(1 − μ). A rate assumed to be 0.30 that turns out
+to be 0.15 cuts that weight roughly in half, and λ falls by a similar factor.
 
 **The "just-passing" risk.** A design that achieves exactly 81% power at the
 nominal assumptions has no headroom. If any assumption is slightly pessimistic,
@@ -8376,7 +8379,8 @@ Used for **GLM contrast tests** (logistic or Poisson regression). See Chapter 9.
 |---|---|---|---|---|
 | `L` | `ndarray (q × p)` | — **required** | Contrast matrix (same semantics as `PowerContrastConfig.L`). | 2-D, no all-zero rows |
 | `delta` | `ndarray (q,)` or scalar | — **required** | Effect size on the **linear predictor scale**: log-odds difference (binomial) or log-rate difference (Poisson). | All non-zero |
-| `baseline` | `float` | — **required** | Null-model mean on the **response scale**. Binomial: probability ∈ (0, 1). Poisson: expected count > 0. | See description |
+| `baseline` | `float` | — **required** | Mean on the **response scale** at the reference point (section 5.2). Binomial: probability ∈ (0, 1). Poisson: expected count > 0. | See description |
+| `weights` | `str` | `"alternative"` | Where the variance is evaluated for power: `"alternative"` (each run's expected response under the effect) or `"null"` (the baseline for every run; pre-0.2 behaviour). | `"alternative"`, `"null"` |
 | `family` | `str` | `"binomial"` | Distributional family. | `"binomial"` or `"poisson"` |
 | `link` | `str` or `None` | `None` | Link function. `None` selects the canonical link (`"logit"` for binomial, `"log"` for Poisson). | `"logit"`, `"log"`, or `None` |
 | `alpha` | `float` | `0.05` | Significance level (Wald chi-square test). | `(0, 1)` |
@@ -8385,7 +8389,7 @@ Used for **GLM contrast tests** (logistic or Poisson regression). See Chapter 9.
 | `max_iter` | `int` | `200` | Maximum bisection steps. | `> 0` |
 | `max_n` | `int` | `2000` | Hard ceiling on sample size. | `> 0` |
 
-**Fisher weight.** The information matrix used in design search is `M = w · X'X`, where `w = baseline × (1 − baseline)` (binomial) or `w = baseline` (Poisson). Because `w` is a scalar it does not affect which design is chosen, only how power scales with `n`.
+**Weights.** Power is computed from `X'WX`, where each run's weight is `μ(1 − μ)` (binomial) or `μ` (Poisson) at its expected response under the alternative; `baseline` is the mean at the reference point (section 5.2). The weights do not affect which design is chosen, only its power. `weights="null"` gives every run the weight at `baseline`, the pre-0.2 behaviour.
 
 **Boundary warning.** If `min(baseline, 1 − baseline) < 0.05` a `RuntimeWarning` is issued at construction time. Very small or very large baselines produce tiny Fisher weights and may require impractically large `n`.
 
@@ -8712,10 +8716,10 @@ f² = R² / (1 − R²)
 
 **Hypothesis.** Same as OLS contrast mode — `H₀: Lβ = 0` vs `H₁: Lβ = δ` — but `β` is now a vector of GLM coefficients on the linear predictor (LP) scale and the test statistic is a Wald chi-square rather than an F.
 
-**Noncentrality parameter.** The GLM information matrix is `M = w · X'X` where `w` is the Fisher information weight evaluated at the null (see §B.4). Because `w` is a positive scalar it does not change which design is selected (it cancels in the I/D/A criteria), but it does scale the noncentrality:
+**Noncentrality parameter.** Each run is weighted by the variance function at its expected response under the alternative (see §B.4). The weights do not change which design is selected, but they determine the noncentrality:
 
 ```
-λ = w · δ' [L (X'X)⁻¹ L']⁻¹ δ
+λ = δ' [L (X'WX)⁻¹ L']⁻¹ δ,   W = diag(w_i)
 ```
 
 **Test statistic.** The Wald chi-square statistic has `df = rank(L)` degrees of freedom and follows a noncentral chi-square distribution under `H₁`.
@@ -8804,46 +8808,37 @@ The `df_method` parameter controls how each contrast row is assigned to a stratu
 
 ---
 
-### B.4 The Fisher-weight GLM approximation
-
-#### What the approximation does
+### B.4 GLM power: weights under the alternative
 
 In a generalised linear model the Fisher information contribution of one observation at design point `x_i` is `w_i f(x_i) f(x_i)'`, where:
 
 - `f(x_i)` is the `p`-vector of model-term values (same as a row of the OLS model matrix)
-- `w_i = V(μ_i) / g'(μ_i)²` is a point-specific weight that depends on the mean function and link function evaluated at the *true* linear predictor `η_i = x_i'β`
+- `w_i = V(μ_i) / g'(μ_i)²` is a point-specific weight that depends on the mean function and link function evaluated at the linear predictor `η_i = x_i'β`
 
 For a binomial model with logit link: `w_i = μ_i(1 − μ_i)`.
 For a Poisson model with log link: `w_i = μ_i`.
 
-A fully locally optimal GLM design requires a nominal parameter vector `β` to evaluate each `w_i`. The package instead uses a **null-based scalar approximation**: it evaluates the weight once at the null (baseline) mean and applies it uniformly:
+#### What the package computes
+
+Power for the Wald test of `H₀: Lβ = 0` is evaluated at the alternative `Lβ = δ`:
 
 ```
-w = p₀(1 − p₀)   for binomial  (p₀ = baseline probability under H₀)
-w = μ₀            for Poisson   (μ₀ = baseline count under H₀)
+λ = δ' [L (X'WX)⁻¹ L']⁺ δ,     W = diag(w_1, …, w_n)
 ```
 
-The resulting (approximate) Fisher information matrix is `M ≈ w · X'X`. Because `w > 0` is a scalar it cancels from the I/D/A criteria — the design selected is identical to the OLS design for the same formula and factor space. Only the noncentrality parameter and power differ.
+The weights need a full coefficient vector, which `L` and `δ` do not determine on their own. The package uses the minimum-norm shift `β = L⁺δ` and fixes the intercept so that the mean equals `baseline` at the reference point `x_ref`, giving `η_i = g(baseline) + (x_i − x_ref)'L⁺δ`. `x_ref` has each model column at 0, or at the value nearest 0 that the design reaches when 0 lies outside that column's range.
 
-#### When the approximation is accurate
+For two groups of sizes `n₀` and `n₁` with rates `p₀` and `p₁` this gives `λ = δ² / [1/(n₀p₀(1−p₀)) + 1/(n₁p₁(1−p₁))]`, the standard Wald result.
 
-The constant-weight approximation is most accurate when:
+#### Design search
 
-- The true operating point is close to the null — that is, the effect `δ` is small relative to the curvature of the link function near `baseline`.
-- All design points are near the null mean (factor ranges are not large on the LP scale).
+The design is selected by the unweighted I/D/A criterion, as for a linear model, and then evaluated with the weighted power calculation. Selecting the design itself under the weights (a locally optimal GLM design by weighted exchange) is a possible future enhancement; it would improve efficiency for large effects but does not affect the correctness of the reported power.
 
-It becomes less accurate when:
+#### Accuracy and the older approximation
 
-- Effects are large (high odds ratios or rate ratios), so different design points have substantially different `w_i`.
-- The baseline is near 0 or 1 for binomial, where the logistic curve is steeply curved.
+The calculation is a large-sample approximation, typically within a point or two of simulated power. It is weakest for small `n`, for means near the boundary (a runtime warning is issued when `min(baseline, 1 − baseline) < 0.05`), and for very large effects, where Wald power can even fall as the effect grows.
 
-In those situations the approximation can overstate power (optimistic) because it uses a uniform `w` equal to the maximum weight (at `p₀ = 0.5`) rather than the lower per-point weights at the tails. A runtime warning is issued when `min(baseline, 1 − baseline) < 0.05`.
-
-**Planned enhancement.** Full point-wise locally optimal GLM design — where each candidate point carries its own Fisher weight derived from a nominal parameter vector — is a planned future addition to the package.
-
-#### Practical guidance
-
-For realistic screening studies with moderate effects (odds ratios between 1.5 and 3.0, binomial baselines between 0.1 and 0.9) the constant-weight approximation is adequate for planning purposes. Validate via simulation before committing to a study with a very small baseline probability or a very large expected effect.
+`weights="null"` selects the pre-0.2 calculation, `λ = w · δ'[L(X'X)⁻¹L']⁺δ` with the single weight `w` at `baseline`. It agrees with the default for small effects and otherwise errs in a direction that depends on the baseline: optimistic when the effect moves responses away from 50% (or lowers a Poisson rate), pessimistic when it moves them toward 50%.
 
 ---
 

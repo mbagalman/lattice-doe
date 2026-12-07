@@ -473,7 +473,7 @@ if report.get("test_type") == "wald_chi2":
         gc2.metric("Baseline", f"{report.get('baseline', 0):.4g}")
         gc3.metric("Test type", "Wald \u03c7\u00b2")
         if report.get("glm_weight") is not None:
-            gc4.metric("Fisher weight w", f"{report['glm_weight']:.4f}")
+            gc4.metric("Fisher weight at baseline", f"{report['glm_weight']:.4f}")
         if report.get("link"):
             st.caption(f"Link function: **{report['link']}**")
 

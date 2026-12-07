@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **GLM power (`PowerGLMContrastConfig`) now weights each run by the
+  variance at its own expected response under the alternative.** It used to
+  give every run the variance at `baseline`, which is accurate only for small
+  effects and errs in a direction that depends on the effect: for an A/B test
+  of 20% against 30% it asked for 674 visitors, and for 30% against 20% it
+  asked for 514, where the two-proportion formula gives about 582 for both
+  (now 594 for both). In simulation the new calculation is within a point or
+  two of the true power where the old one was off by 5 to 14 points.
+  **Run counts and power for GLM designs will change**: fewer runs when the
+  effect moves responses toward 50%, more when it moves them away. Pass
+  `weights="null"` to reproduce earlier numbers. The design search itself is
+  unchanged.
+- `baseline` is now defined precisely: it is the mean at the reference point
+  (first level of each categorical factor; each continuous factor at 0, or at
+  the bound nearest 0 when its range excludes 0).
+- `min_detectable_effect` for GLM configs no longer assumes that a large
+  enough effect is always detectable. It returns `mde = inf` when no effect
+  size reaches the target with the given design, which can happen for small
+  studies with a binary or count outcome.
+
+### Added
+
+- `PowerGLMContrastConfig(weights="alternative" | "null")`, also accepted by
+  the YAML config (`weights:`) and the REST API.
+- `lattice_doe.config.glm_row_weights(cfg, X)` returns the per-run weights.
+
 ### Changed
 
 - **A/B tests and other all-categorical designs work with default options.**
@@ -33,6 +61,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `target_met=True`. The user guide's troubleshooting section stated the
   default as 0.005; it is 0.001.
 - New recipe 10: an A/B test.
+- GLM sections of the README and user guide (5.2 to 5.5, 19.4, B.4)
+  rewritten for the new calculation; worked examples re-run (61 and 30 runs,
+  were 44 and 25). Gallery notebook 3 re-run: planned power 0.800 against
+  0.816 simulated.
 
 ## [0.1.3] — 2026-12-06
 

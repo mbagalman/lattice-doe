@@ -801,11 +801,13 @@ class TestGLMContrastPower:
     # --- Equivalence to OLS with sigma_eff = 1/sqrt(w) ---
 
     def test_glm_binomial_matches_ols_sigma_eff(self):
-        """GLM binomial power == OLS contrast power with sigma = 1/sqrt(w)."""
+        """Null-weight GLM binomial power == OLS contrast power with sigma = 1/sqrt(w)."""
         X = _glm_X(n=60)
         L = np.array([[0.0, 1.0, 0.0]])
         delta = np.array([0.5])
-        cfg = PowerGLMContrastConfig(L=L, delta=delta, baseline=0.4, family="binomial")
+        cfg = PowerGLMContrastConfig(
+            L=L, delta=delta, baseline=0.4, family="binomial", weights="null"
+        )
         w = glm_fisher_weight(cfg)
         sigma_eff = 1.0 / np.sqrt(w)
         glm_result = glm_contrast_power(cfg, X)
@@ -815,11 +817,13 @@ class TestGLMContrastPower:
         assert glm_result.lam == pytest.approx(ols_result.lam, rel=1e-6)
 
     def test_glm_poisson_matches_ols_sigma_eff(self):
-        """GLM Poisson power == OLS contrast power with sigma = 1/sqrt(mu0)."""
+        """Null-weight GLM Poisson power == OLS contrast power with sigma = 1/sqrt(mu0)."""
         X = _glm_X(n=60)
         L = np.array([[0.0, 1.0, 0.0]])
         delta = np.array([0.5])
-        cfg = PowerGLMContrastConfig(L=L, delta=delta, baseline=3.0, family="poisson")
+        cfg = PowerGLMContrastConfig(
+            L=L, delta=delta, baseline=3.0, family="poisson", weights="null"
+        )
         w = glm_fisher_weight(cfg)
         sigma_eff = 1.0 / np.sqrt(w)
         glm_result = glm_contrast_power(cfg, X)
@@ -1422,3 +1426,134 @@ class TestNonFiniteComputationBoundary:
                 sigma_joint=[[1.0]],
                 alpha=0.05,
             )
+
+
+class TestGLMAlternativeWeights:
+    """GLM power weights each run by the variance function under the alternative.
+
+    The older calculation gave every run the weight at the baseline. For a
+    20% -> 30% A/B test it asked for 674 visitors where the two-proportion
+    formula gives about 582, and for 30% -> 20% it asked for 514 (too few).
+    """
+
+    @staticmethod
+    def _two_group(n0, n1):
+        X = np.zeros((n0 + n1, 2))
+        X[:, 0] = 1.0
+        X[n0:, 1] = 1.0
+        return X
+
+    @staticmethod
+    def _logit(p):
+        return float(np.log(p / (1.0 - p)))
+
+    def _ab_cfg(self, p0, p1, **kw):
+        return PowerGLMContrastConfig(
+            L=np.array([[0.0, 1.0]]),
+            delta=np.array([self._logit(p1) - self._logit(p0)]),
+            baseline=p0,
+            **kw,
+        )
+
+    def test_two_group_binomial_matches_closed_form(self):
+        p0, p1, n0, n1 = 0.2, 0.3, 300, 280
+        res = glm_contrast_power(self._ab_cfg(p0, p1), self._two_group(n0, n1), jitter=0.0)
+        d = self._logit(p1) - self._logit(p0)
+        var = 1.0 / (n0 * p0 * (1 - p0)) + 1.0 / (n1 * p1 * (1 - p1))
+        assert res.lam == pytest.approx(d * d / var, rel=1e-9)
+
+    def test_two_group_poisson_matches_closed_form(self):
+        mu0, mu1, n0, n1 = 3.0, 4.2, 40, 50
+        d = float(np.log(mu1 / mu0))
+        cfg = PowerGLMContrastConfig(
+            L=np.array([[0.0, 1.0]]), delta=np.array([d]), baseline=mu0, family="poisson"
+        )
+        res = glm_contrast_power(cfg, self._two_group(n0, n1), jitter=0.0)
+        assert res.lam == pytest.approx(d * d / (1.0 / (n0 * mu0) + 1.0 / (n1 * mu1)), rel=1e-9)
+
+    def test_direction_of_effect_does_not_matter(self):
+        X = self._two_group(300, 300)
+        up = glm_contrast_power(self._ab_cfg(0.2, 0.3), X, jitter=0.0)
+        down = glm_contrast_power(self._ab_cfg(0.3, 0.2), X, jitter=0.0)
+        assert up.power == pytest.approx(down.power, abs=1e-9)
+
+    def test_null_weights_err_in_the_documented_directions(self):
+        X = self._two_group(300, 300)
+        # Toward 50%: the baseline weight is too small, so "null" is pessimistic.
+        assert (
+            glm_contrast_power(self._ab_cfg(0.2, 0.3, weights="null"), X).power
+            < glm_contrast_power(self._ab_cfg(0.2, 0.3), X).power - 0.03
+        )
+        # Away from 50%: the baseline weight is too large, so "null" is optimistic.
+        assert (
+            glm_contrast_power(self._ab_cfg(0.3, 0.2, weights="null"), X).power
+            > glm_contrast_power(self._ab_cfg(0.3, 0.2), X).power + 0.03
+        )
+
+    def test_small_effects_agree_with_null_weights(self):
+        X = self._two_group(400, 400)
+        alt = glm_contrast_power(self._ab_cfg(0.40, 0.41), X)
+        null = glm_contrast_power(self._ab_cfg(0.40, 0.41, weights="null"), X)
+        assert alt.lam == pytest.approx(null.lam, rel=0.02)
+
+    def test_matches_simulated_wald_test(self):
+        p0, p1, n = 0.2, 0.3, 300
+        planned = glm_contrast_power(self._ab_cfg(p0, p1), self._two_group(n, n)).power
+        rng = np.random.default_rng(12345)
+        reps = 20000
+        a = rng.binomial(n, p0, reps) / n
+        b = rng.binomial(n, p1, reps) / n
+        z = (np.log(b / (1 - b)) - np.log(a / (1 - a))) / np.sqrt(
+            1.0 / (n * a * (1 - a)) + 1.0 / (n * b * (1 - b))
+        )
+        simulated = float(np.mean(z * z > 3.841458820694124))
+        assert planned == pytest.approx(simulated, abs=0.02)
+        null = glm_contrast_power(self._ab_cfg(p0, p1, weights="null"), self._two_group(n, n))
+        assert abs(null.power - simulated) > 0.04
+
+    def test_reference_point_is_zero_clipped_into_the_design_range(self):
+        from lattice_doe.config import glm_row_weights
+
+        # Continuous factor in raw units, range 200..250: 0 is outside, so the
+        # baseline applies at the bound nearest 0 (200), not at an absurd x = 0.
+        t = np.repeat([200.0, 225.0, 250.0], 4)
+        X = np.column_stack([np.ones(len(t)), t])
+        d = self._logit(0.45) - self._logit(0.25)
+        cfg = PowerGLMContrastConfig(L=np.array([[0.0, 50.0]]), delta=np.array([d]), baseline=0.25)
+        w = glm_row_weights(cfg, X)
+        np.testing.assert_allclose(w[t == 200.0], 0.25 * 0.75, rtol=1e-12)
+        np.testing.assert_allclose(w[t == 250.0], 0.45 * 0.55, rtol=1e-12)
+        # A range that includes 0 anchors at 0 (e.g. dose 0 in a dose-response study).
+        dose = np.repeat([0.0, 20.0, 40.0], 4)
+        Xd = np.column_stack([np.ones(len(dose)), dose])
+        cfg_d = PowerGLMContrastConfig(L=np.array([[0.0, 40.0]]), delta=np.array([d]), baseline=0.25)
+        np.testing.assert_allclose(glm_row_weights(cfg_d, Xd)[dose == 0.0], 0.25 * 0.75, rtol=1e-12)
+
+    def test_invalid_weights_rejected(self):
+        with pytest.raises(ValueError, match="weights"):
+            self._ab_cfg(0.2, 0.3, weights="h1")
+
+    def test_ab_search_matches_two_proportion_formula(self):
+        from lattice_doe import find_optimal_design
+
+        for p0, p1 in ((0.2, 0.3), (0.3, 0.2)):
+            cfg = self._ab_cfg(p0, p1, max_n=3000)
+            rep = find_optimal_design("~ 1 + Flow", {"Flow": ["control", "variant"]}, cfg)["report"]
+            # Unpooled two-proportion formula: 291 per arm, 582 in total.
+            assert 560 <= rep["n"] <= 610
+
+    def test_mde_is_inf_when_no_effect_size_reaches_the_target(self):
+        import pandas as pd
+
+        from lattice_doe import min_detectable_effect
+
+        factors = {"Flow": ["control", "variant"]}
+        cfg = self._ab_cfg(0.2, 0.3)
+        tiny = pd.DataFrame({"Flow": ["control", "variant"] * 4})
+        out = min_detectable_effect(tiny, "~ 1 + Flow", factors, cfg)
+        assert out["mde"] == float("inf")
+        assert out["achieved_power"] < 0.80
+        big = pd.DataFrame({"Flow": ["control", "variant"] * 300})
+        out = min_detectable_effect(big, "~ 1 + Flow", factors, cfg)
+        assert 0.9 < out["mde"] < 1.1
+        assert out["achieved_power"] == pytest.approx(0.80, abs=1e-3)

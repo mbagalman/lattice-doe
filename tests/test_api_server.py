@@ -449,7 +449,8 @@ class TestErrorHandling:
                     "family": "binomial",
                     "baseline": 0.2,
                 },
-                "design_df": [{"x": v} for v in (-1.0, -0.5, 0.0, 0.5, 1.0, -1.0, 1.0, 0.0)],
+                # Large enough that 80% power is reachable for a binary outcome.
+                "design_df": [{"x": v} for v in (-1.0, -0.5, 0.0, 0.5, 1.0, -1.0, 1.0, 0.0)] * 12,
             },
         )
         assert r.status_code == 200
