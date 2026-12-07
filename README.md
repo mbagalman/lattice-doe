@@ -1322,9 +1322,9 @@ L, delta = contrast_from_scenarios(
 
 If you do need a hand-written `L`, rebuild it to match the printed `names` list — one entry per column.
 
-### `RuntimeWarning: Design generation finished without converging to target power.`
+### `RuntimeWarning: Target power not reached.`
 
-**What it means.** The search stopped without the design hitting the target power. The full warning message names the limit that was hit (`max_iter` or `max_n`), the achieved power, and the final `n`. The best design found is still returned — `result["design_df"]` and `result["report"]` are both populated — but `report["achieved_power"]` is below `power_cfg.power` and the warning text lands in `report["warnings"]`.
+**What it means.** The search stopped without the design hitting the target power. The warning says which limit stopped it and what power the returned design has, for example: *"Design uses all 12 runs allowed by max_n=12; estimated power is 0.4985 (target 0.8000)."* The best design found is still returned — `result["design_df"]` and `result["report"]` are both populated — but `report["achieved_power"]` is below `power_cfg.power` and the warning text lands in `report["warnings"]`.
 
 **How to inspect what happened:**
 

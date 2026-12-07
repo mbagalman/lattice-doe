@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The warning for a search that ends below the target power now says which
+  limit stopped it and what the returned design delivers, for example
+  "Design uses all 12 runs allowed by max_n=12; estimated power is 0.4985
+  (target 0.8000)". It used to say "Max iterations (200) or max_n (12)
+  reached" without saying which. The text of this `RuntimeWarning` has
+  changed; it now starts with "Target power not reached."
+
 ## [0.2.0] — 2026-12-06
 
 ### Fixed

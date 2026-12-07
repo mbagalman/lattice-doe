@@ -1215,6 +1215,12 @@ follow-ups (2026-12-06)" (IDs RL-1 to RL-6), and in `CHANGELOG.md`. In short:
 - 0.2.0: A/B tests and other all-categorical designs work with default options (RL-4);
   `tol_power` documented accurately (RL-5); GLM power weighted under the alternative (RL-6).
 
+A second external test drive on 2026-12-07 (v0.2.0, `5c07c52`; four case studies including a
+Poisson one) confirmed the 0.2.0 fixes and found no implausible run counts. It raised one
+wording issue, fixed on `master` and not yet released (RL-13): the "target power not
+reached" warning now says which limit stopped the search and what power the design delivers.
+It also re-flagged the tolerance point that TICKET-043 covers.
+
 The tickets below are what that work left open. Lighter P1+ format.
 
 ### TICKET-040: Let the user name the GLM reference point

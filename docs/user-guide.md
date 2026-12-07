@@ -8022,8 +8022,9 @@ The default `max_n` is 200. For most industrial screening designs this is suffic
 **What you see**
 
 ```
-RuntimeWarning: max_iter (50) or max_n (200) reached.
-Final power: 0.6831 (Target: 0.8000).
+RuntimeWarning: Target power not reached. Design uses all 200 runs allowed by
+max_n=200; estimated power is 0.6831 (target 0.8000). Increase max_n to let the
+search add runs, or plan for the lower power.
 ```
 
 or, for a singular design at a particular `n`:

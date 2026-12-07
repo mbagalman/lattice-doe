@@ -345,6 +345,39 @@ def _mr_envelope(
     return env
 
 
+def _target_missed_warning(
+    final_power: float,
+    target: float,
+    final_n: int,
+    run_limit: int,
+    max_n: int,
+    max_iter: int,
+    kind: str = "Design",
+) -> str:
+    """Warning text for a search that ended below the target power.
+
+    Names the limit that actually stopped the search. ``run_limit`` is the
+    largest n the search could use: ``max_n``, or less when the candidate set
+    or the whole-plot size caps it.
+    """
+    _power = f"estimated power is {final_power:.4f} (target {target:.4f})"
+    if final_n >= run_limit:
+        if run_limit >= max_n:
+            return (
+                f"Target power not reached. {kind} uses all {final_n} runs allowed by "
+                f"max_n={max_n}; {_power}. Increase max_n to let the search add runs, or "
+                "plan for the lower power."
+            )
+        return (
+            f"Target power not reached. {kind} uses {final_n} runs, the most the search "
+            f"could use within max_n={max_n}; {_power}."
+        )
+    return (
+        f"Target power not reached. The search stopped after max_iter={max_iter} steps "
+        f"at n={final_n} without reaching max_n={max_n}; {_power}. Increase max_iter."
+    )
+
+
 def _candidate_cap_warning(max_n: int, capped_max_n: int, n_cand: int) -> str:
     """Warning text for when the candidate-set cap truncated a failed search."""
     return (
@@ -879,10 +912,14 @@ def find_optimal_design(
 
         final_power = best["report"]["achieved_power"]
         if final_power + power_cfg.tol_power < target:
-            _msg = (
-                f"Split-plot design finished without converging to target power. "
-                f"max_iter ({power_cfg.max_iter}) or max_n ({power_cfg.max_n}) reached. "
-                f"Final power: {final_power:.4f} (Target: {target:.4f})."
+            _msg = _target_missed_warning(
+                final_power,
+                target,
+                int(best["report"]["n"]),
+                max_n_wp * subplots_per_wp,
+                power_cfg.max_n,
+                power_cfg.max_iter,
+                kind="Split-plot design",
             )
             warnings.warn(_msg, RuntimeWarning)
             _run_warnings.append(_msg)
@@ -1466,7 +1503,6 @@ def find_optimal_design(
     final_power = best["report"]["achieved_power"]
     target_power = best["report"]["target_power"]
     final_n = best["report"]["n"]
-    final_p = best["report"]["p"]
 
     if final_power + power_cfg.tol_power < target_power:
         if _fixed_block_layout:
@@ -1485,11 +1521,13 @@ def find_optimal_design(
             warnings.warn(_msg, RuntimeWarning)
             _run_warnings.append(_msg)
         else:
-            _msg = (
-                f"Design generation finished without converging to target power. "
-                f"Max iterations ({power_cfg.max_iter}) or max_n ({power_cfg.max_n}) reached. "
-                f"Final power: {final_power:.4f} (Target: {target_power:.4f}) "
-                f"at n={final_n}, p={final_p}."
+            _msg = _target_missed_warning(
+                final_power,
+                target_power,
+                final_n,
+                _capped_max_n,
+                power_cfg.max_n,
+                power_cfg.max_iter,
             )
             warnings.warn(_msg, RuntimeWarning)
             _run_warnings.append(_msg)
