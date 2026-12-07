@@ -4631,3 +4631,43 @@ class TestGLMInCurveAnnotations:
                 param2_range=(0.01, 0.10),
                 n=12,
             )
+
+
+class TestAllCategoricalReplicationHint:
+    """An all-categorical model (e.g. an A/B test) needs replicated runs.
+
+    The error used to suggest raising candidate_points, which cannot help:
+    the candidate set is the level combinations.
+    """
+
+    FORMULA = "~ 1 + Film"
+    FACTORS = {"Film": ["A", "B"]}
+
+    def _cfg(self):
+        import numpy as np
+
+        from lattice_doe.config import PowerContrastConfig
+
+        return PowerContrastConfig(
+            L=np.array([[0.0, 1.0]]), delta=np.array([2.5]), power=0.80, sigma=2.0, max_n=200
+        )
+
+    def test_error_points_to_preallocate_categorical(self):
+        import pytest
+
+        from lattice_doe.api import find_optimal_design
+
+        with pytest.raises(ValueError, match="preallocate_categorical=True") as exc:
+            find_optimal_design(self.FORMULA, self.FACTORS, self._cfg())
+        assert "candidate_points" not in str(exc.value)
+
+    def test_suggested_option_works(self):
+        from lattice_doe.api import find_optimal_design
+        from lattice_doe.config import DesignOptions
+
+        res = find_optimal_design(
+            self.FORMULA, self.FACTORS, self._cfg(), DesignOptions(preallocate_categorical=True)
+        )
+        # Matches the two-sample t-test: 23 units for d = 1.25 at 80% power.
+        assert res["report"]["n"] == 23
+        assert res["report"]["achieved_power"] >= 0.80

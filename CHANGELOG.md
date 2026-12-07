@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- When every factor is categorical (an A/B test, for example) and the model
+  needs more runs than there are factor combinations, the error now says to
+  set `DesignOptions(preallocate_categorical=True)` so runs can be
+  replicated. It used to suggest raising `candidate_points`, which cannot
+  help in that case.
+
 ## [0.1.3] — 2026-12-06
 
 ### Fixed

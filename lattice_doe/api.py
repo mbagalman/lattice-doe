@@ -138,7 +138,9 @@ def _is_split_plot(design_opts: Optional[DesignOptions]) -> bool:
     return design_opts is not None and design_opts.split_plot is not None
 
 
-def _capped_search_max_n(max_n: int, n_ceiling: int, lo: int) -> int:
+def _capped_search_max_n(
+    max_n: int, n_ceiling: int, lo: int, factors: Optional[FactorSpec] = None
+) -> int:
     """Cap the n-search upper bound at what the candidate set can support.
 
     The exchange algorithms select design rows from the candidate set without
@@ -154,6 +156,17 @@ def _capped_search_max_n(max_n: int, n_ceiling: int, lo: int) -> int:
     filtering).
     """
     if n_ceiling < lo:
+        if factors and all(isinstance(spec, list) for spec in factors.values()):
+            # Every factor is categorical, so the candidate set is just the
+            # level combinations and cannot grow: the design needs replication.
+            raise ValueError(
+                f"All factors are categorical, so there are only {n_ceiling} distinct "
+                f"factor combinations, and by default each can be used once. The model "
+                f"needs at least n={lo} runs, so combinations must be repeated. Set "
+                f"DesignOptions(preallocate_categorical=True) to allow replicated runs "
+                f"(this is the usual setting for A/B tests and other all-categorical "
+                f"comparisons)."
+            )
         raise ValueError(
             f"The candidate set supports at most n={n_ceiling} runs, but the "
             f"model needs at least n={lo} to be estimable. Increase "
@@ -1012,7 +1025,7 @@ def find_optimal_design(
         _capped_max_n = power_cfg.max_n
     else:
         _n_ceiling = _n_cand * design_opts.n_blocks if is_blocked else _n_cand
-        _capped_max_n = _capped_search_max_n(power_cfg.max_n, _n_ceiling, lo)
+        _capped_max_n = _capped_search_max_n(power_cfg.max_n, _n_ceiling, lo, factors)
     hi = _capped_max_n + 1  # exclusive sentinel — hi is only updated to evaluated achievers
 
     best: Optional[Dict[str, Any]] = None
@@ -2087,7 +2100,7 @@ def find_multiresponse_design(
         # All per-response model matrices share the candidate rows, so the
         # shared pool bounds the largest reachable n (see _capped_search_max_n).
         _n_cand_c = len(cand)
-        _capped_max_n_c = _capped_search_max_n(max_n, _n_cand_c, lo_c)
+        _capped_max_n_c = _capped_search_max_n(max_n, _n_cand_c, lo_c, factors)
         hi_c = _capped_max_n_c + 1
         best_c: Optional[Dict[str, Any]] = None
         it_c = 0
@@ -2385,7 +2398,7 @@ def find_multiresponse_design(
     if design_opts.preallocate_categorical and _spec_cat_cols_mr:
         _capped_max_n_mr = max_n
     else:
-        _capped_max_n_mr = _capped_search_max_n(max_n, _n_cand_mr, lo)
+        _capped_max_n_mr = _capped_search_max_n(max_n, _n_cand_mr, lo, factors)
     hi = _capped_max_n_mr + 1
     best = None
     it = 0
