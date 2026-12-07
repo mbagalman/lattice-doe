@@ -4741,3 +4741,37 @@ class TestPowerToleranceSemantics:
         assert loose["n"] < strict["n"]
         assert 0.75 <= loose["achieved_power"] < 0.80
         assert loose["target_met"] is True
+
+
+class TestTargetMissedWarning:
+    """A search that ends below the target says which limit stopped it."""
+
+    def test_run_cap_is_named_with_the_power_delivered(self):
+        cfg = PowerContrastConfig(
+            L=np.array([[0.0, 1.0]]), delta=np.array([2.5]), sigma=2.0, power=0.80, max_n=12
+        )
+        with pytest.warns(RuntimeWarning, match="Target power not reached") as rec:
+            res = find_optimal_design("~ 1 + Film", {"Film": ["A", "B"]}, cfg)
+        msg = next(str(w.message) for w in rec if "Target power not reached" in str(w.message))
+        assert "uses all 12 runs allowed by max_n=12" in msg
+        assert f"{res['report']['achieved_power']:.4f}" in msg
+        assert "max_iter" not in msg
+        assert res["report"]["target_met"] is False
+        assert msg in res["report"]["warnings"]
+
+    def test_candidate_cap_is_not_blamed_on_max_n(self):
+        cfg = PowerContrastConfig(
+            L=np.array([[0.0, 1.0]]), delta=np.array([0.1]), sigma=1.0, power=0.80, max_n=2000
+        )
+        with pytest.warns(RuntimeWarning) as rec:
+            find_optimal_design("~ 1 + x", {"x": (-1.0, 1.0)}, cfg, DesignOptions(candidate_points=60))
+        msgs = [str(w.message) for w in rec]
+        assert any("the most the search could use within max_n=2000" in m for m in msgs)
+        assert not any("allowed by max_n" in m for m in msgs)
+        assert any("candidate set size" in m for m in msgs)
+
+    def test_message_helper_names_the_iteration_limit(self):
+        from lattice_doe.api import _target_missed_warning
+
+        msg = _target_missed_warning(0.61, 0.80, 40, 500, 500, 3)
+        assert "max_iter=3" in msg and "n=40" in msg and "Increase max_iter" in msg
