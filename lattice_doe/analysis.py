@@ -1966,6 +1966,7 @@ def power_curve_by_n_multiresponse(
 
     # Resolve discriminated factor-spec dict forms before validation (UX-5).
     factors = normalize_factors(factors, formula)
+    design_opts = design_opts.with_resolved_preallocation(factors)
     validate_factors(factors)
 
     n_min, n_max = int(n_range[0]), int(n_range[1])
@@ -2193,6 +2194,7 @@ def multiresponse_sensitivity(
 
     # Resolve discriminated factor-spec dict forms before validation (UX-5).
     factors = normalize_factors(factors, formula)
+    design_opts = design_opts.with_resolved_preallocation(factors)
     validate_factors(factors)
 
     if sigma_range[0] <= 0 or sigma_range[1] <= 0:

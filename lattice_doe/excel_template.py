@@ -248,7 +248,11 @@ def _read_config_sheet(
     n_blocks_raw = _int("n_blocks", 0)
     block_factor_name_raw = settings.get("block_factor_name", "Block").strip() or "Block"
     # Categorical pre-allocation options (Enhancement 26)
-    preallocate_categorical = _bool("preallocate_categorical", False)
+    # "auto" or blank = automatic (on when every factor is categorical).
+    _prealloc_raw = settings.get("preallocate_categorical", "").strip().lower()
+    preallocate_categorical: Optional[bool] = (
+        None if _prealloc_raw in ("", "auto") else _bool("preallocate_categorical", False)
+    )
     alloc_min_per_cell = _int("alloc_min_per_cell", 1)
     alloc_max_per_cell_raw = _int("alloc_max_per_cell", 0)  # 0 → None (no limit)
     # Split-plot options (Enhancement 22)
@@ -911,10 +915,10 @@ def create_excel_template(
     r += 1
     _key_cell(ws, r, "block_factor_name", "Block")
     r += 1
-    # Categorical pre-allocation: set to true/false.
-    _key_cell(ws, r, "preallocate_categorical", "false")
+    # Categorical pre-allocation: auto (on when every factor is categorical), true or false.
+    _key_cell(ws, r, "preallocate_categorical", "auto")
     r += 1
-    _add_dropdown(ws, '"true,false"', row=r - 1)
+    _add_dropdown(ws, '"auto,true,false"', row=r - 1)
     _key_cell(ws, r, "alloc_min_per_cell", 1)
     r += 1
     _key_cell(ws, r, "alloc_max_per_cell", 0)

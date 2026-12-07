@@ -335,3 +335,27 @@ print(sens["nominal_power"])  # same as result["report"]["achieved_power"]
 ```
 
 If you leave `design_opts` out, these functions warn and treat the design as completely randomized, which overstates power for the hard-to-change factors. The n, effect and surface power curves (`power_curve_by_n` and friends) do not support split-plot designs at all; use `power_curve_by_wp`.
+
+## 10) A/B test or other all-categorical comparison
+
+When every factor is categorical, the only distinct runs are the level combinations, so a powered design has to repeat them. Lattice DOE does this automatically:
+
+```python
+from lattice_doe import PowerContrastConfig, find_optimal_design
+from lattice_doe.contrasts import contrast_from_scenarios
+
+formula = "~ 1 + Film"
+factors = {"Film": ["A", "B"]}
+
+# Detect a 2.5 N difference in seal strength; within-film SD is 2 N.
+L, delta = contrast_from_scenarios(formula, factors, {"Film": "A"}, {"Film": "B"}, sesoi=2.5)
+power_cfg = PowerContrastConfig(L=L, delta=delta, sigma=2.0, power=0.80)
+
+result = find_optimal_design(formula, factors, power_cfg)
+print(result["report"]["n"])   # 23, the same answer as a two-sample t-test
+print(result["buckets_df"])    # how many runs each film gets
+```
+
+This is the `preallocate_categorical` option, which defaults to automatic: on when every factor is categorical, off when any factor is continuous. Pass `DesignOptions(preallocate_categorical=False)` if you want each combination used at most once (an unreplicated factorial), or `True` to force replication in a mixed design.
+
+Note that `achieved_power` can read a hair under the target, for example 0.799 against 0.80. The search accepts a design within `tol_power` (default 0.001) of the target; set `tol_power=1e-9` in the power config for a strict guarantee.

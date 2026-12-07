@@ -620,7 +620,7 @@ print(r["random_state"])         # 42
 Reading these in order:
 
 - `n = 70`: the search found that 70 runs are needed to reach 80% power. Fewer runs at this σ and δ produce power below the target.
-- `achieved_power = 0.8030`: the actual power at the returned design, which is slightly above the 0.80 target due to the binary-search step size.
+- `achieved_power = 0.8030`: the actual power at the returned design, which is slightly above the 0.80 target because run counts are whole numbers. It can also read slightly *below* the target: a design within `tol_power` (default 0.001) of the target counts as meeting it, so 0.799 is accepted for a 0.80 target. Set `tol_power=1e-9` if you need the target met strictly.
 - `noncentrality_lambda = 8.1453`: the value of λ at the returned design. You can use this to understand how close you are to the power boundary — a design with λ roughly 7.9 achieves just under 80% for `df_num=1` and `df_denom=66` at α=0.05.
 - `df_num = 1`, `df_denom = 66`: the degrees of freedom of the F-test. `df_num = rank(L) = 1` because L has one row. `df_denom = n − rank(X) = 70 − 4 = 66`.
 
@@ -1521,7 +1521,7 @@ All multi-response metadata lives under `result["report"]`:
 | `"compound_criterion"` | `bool` | `True` if any response has a formula override (different model structure per response). |
 | `"elapsed_sec"` | `float` | Wall-clock time for the search. |
 | `"search_strategy"` | `str` | `"bisection"` or `"bisection+verification"`. |
-| `"status"` / `"target_met"` / `"termination_reason"` | `str` / `bool` / `str` | Machine-readable completion status (`"complete"` vs `"partial"`). |
+| `"status"` / `"target_met"` / `"termination_reason"` | `str` / `bool` / `str` | Machine-readable completion status (`"complete"` vs `"partial"`). `"target_met"` is `True` when the achieved power is at least `power − tol_power`, so with the default tolerance of 0.001 a design at 79.9% meets an 80% target. |
 | `"warnings"` | `list[str]` | Non-fatal warnings from the search. |
 
 <a name="migrating-multi-response-results"></a>
@@ -8060,7 +8060,7 @@ A `NaN` power result means the design matrix was singular at that `n`, which typ
     opts = DesignOptions(auto_candidate=True)
     ```
 
-4. **Check `tol_power`** — the default tolerance is 0.005. Tightening it (e.g., `tol_power=0.001`) makes the bisection work harder before declaring convergence, which can recover a few tenths of a percent of power at the cost of an extra bisection step.
+4. **Check `tol_power`** — the default tolerance is 0.001. It is the shortfall the search accepts: a design whose power is at least `power − tol_power` is treated as meeting the target. Raising it (e.g. `tol_power=0.005`) lets a design that is just under the target count as converged; lowering it (e.g. `tol_power=1e-9`) makes the target strict, usually at the cost of one or two extra runs.
 
 If the warning appears even after raising `max_n` substantially, the issue is more likely a very low effect size or a high sigma. Use `min_detectable_effect` (Chapter 22) to check whether your target power is achievable at any realistic `n` before continuing to enlarge the search space.
 
@@ -8313,7 +8313,7 @@ Used with `find_optimal_design` and the analysis functions for **contrast-based 
 | `sigma` | `float` | `1.0` | Residual standard deviation. | `> 0` |
 | `alpha` | `float` | `0.05` | Significance level (two-sided F-test). | `(0, 1)` |
 | `power` | `float` | `0.80` | Target statistical power. | `(0, 1)` |
-| `tol_power` | `float` | `1e-3` | Bisection convergence tolerance: stop when `|achieved − target| ≤ tol_power`. | `> 0` |
+| `tol_power` | `float` | `1e-3` | Allowed shortfall. The search returns the smallest design with power ≥ `power − tol_power` and reports it as meeting the target, so by default 79.9% satisfies an 80% target. Use e.g. `1e-9` for a strict guarantee. | `> 0` |
 | `max_iter` | `int` | `200` | Maximum bisection steps. | `> 0` |
 | `max_n` | `int` | `2000` | Hard ceiling on sample size. Must exceed `p` (see §25.1). | `> 0` |
 | `verbose` | `bool` | `False` | Print search progress to stdout. | — |
@@ -8347,7 +8347,7 @@ Used for **global model F-tests** (is the full regression model significant?). S
 | `alpha` | `float` | `0.05` | Significance level (F-test). | `(0, 1)` |
 | `power` | `float` | `0.80` | Target statistical power. | `(0, 1)` |
 | `lambda_mode` | `str` | `"n"` | Noncentrality convention: `"n"` (statsmodels / G\*Power convention) or `"n_minus_p"` (more conservative). | `"n"` or `"n_minus_p"` |
-| `tol_power` | `float` | `1e-3` | Bisection convergence tolerance. | `> 0` |
+| `tol_power` | `float` | `1e-3` | Allowed shortfall: power ≥ `power − tol_power` counts as meeting the target (79.9% satisfies 80% by default). | `> 0` |
 | `max_iter` | `int` | `200` | Maximum bisection steps. | `> 0` |
 | `max_n` | `int` | `2000` | Hard ceiling on sample size. | `> 0` |
 | `verbose` | `bool` | `False` | Print search progress. | — |
@@ -8381,7 +8381,7 @@ Used for **GLM contrast tests** (logistic or Poisson regression). See Chapter 9.
 | `link` | `str` or `None` | `None` | Link function. `None` selects the canonical link (`"logit"` for binomial, `"log"` for Poisson). | `"logit"`, `"log"`, or `None` |
 | `alpha` | `float` | `0.05` | Significance level (Wald chi-square test). | `(0, 1)` |
 | `power` | `float` | `0.80` | Target statistical power. | `(0, 1)` |
-| `tol_power` | `float` | `1e-3` | Bisection convergence tolerance. | `> 0` |
+| `tol_power` | `float` | `1e-3` | Allowed shortfall: power ≥ `power − tol_power` counts as meeting the target (79.9% satisfies 80% by default). | `> 0` |
 | `max_iter` | `int` | `200` | Maximum bisection steps. | `> 0` |
 | `max_n` | `int` | `2000` | Hard ceiling on sample size. | `> 0` |
 
@@ -8469,7 +8469,7 @@ Controls candidate generation, the Fedorov exchange search, parallelism, blockin
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `preallocate_categorical` | `bool` | `False` | Pre-allocate runs across categorical cells before exchange. Rarely needed. |
+| `preallocate_categorical` | `bool` or `None` | `None` | Allocate runs across categorical cells before exchange, which allows replicated runs. `None` = automatic: on when every factor is categorical (an A/B test, for example), off otherwise and for split-plot designs. `True`/`False` force it. |
 | `alloc_min_per_cell` | `int` | `1` | Minimum runs per categorical cell during pre-allocation. |
 | `alloc_max_per_cell` | `int` or `None` | `None` | Maximum runs per cell (`None` = unconstrained). |
 | `alloc_wynn_max_iter` | `int` | `500` | Maximum iterations for Wynn-algorithm pre-allocator. |

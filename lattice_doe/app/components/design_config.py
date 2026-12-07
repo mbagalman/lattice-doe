@@ -33,7 +33,8 @@ def build_design_opts_from_state(ss: Any) -> "Any":
         auto_candidate=bool(ss["auto_candidate"]),
         n_blocks=int(ss.get("n_blocks", 0)),
         block_factor_name=ss.get("block_factor_name", "Block"),
-        preallocate_categorical=bool(ss.get("preallocate_categorical", False)),
+        # Unchecked = automatic (on when every factor is categorical).
+        preallocate_categorical=True if ss.get("preallocate_categorical", False) else None,
         alloc_min_per_cell=int(ss.get("alloc_min_per_cell", 1)),
         alloc_max_per_cell=int(ss.get("alloc_max_per_cell", 0)),
         constraint_expr=ss.get("constraint_expr", "").strip() or None,

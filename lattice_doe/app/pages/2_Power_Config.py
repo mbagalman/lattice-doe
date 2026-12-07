@@ -1012,7 +1012,8 @@ with st.expander("Advanced design options"):
         help=(
             "Applies the Wynn multiplicative I-optimal allocation to distribute "
             "runs across categorical cells before the exchange search. "
-            "Ignored for purely continuous designs."
+            "Ignored for purely continuous designs. When every factor is "
+            "categorical it is applied automatically, so runs can be replicated."
         ),
     )
     if st.session_state.get("preallocate_categorical", False):

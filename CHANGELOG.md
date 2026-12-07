@@ -9,11 +9,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- When every factor is categorical (an A/B test, for example) and the model
-  needs more runs than there are factor combinations, the error now says to
-  set `DesignOptions(preallocate_categorical=True)` so runs can be
-  replicated. It used to suggest raising `candidate_points`, which cannot
+- **A/B tests and other all-categorical designs work with default options.**
+  `DesignOptions.preallocate_categorical` now defaults to `None`, meaning
+  automatic: replication is switched on when every factor is categorical and
+  left off otherwise (and for split-plot designs). Before, such a design
+  failed or stopped at the number of level combinations unless the option
+  was set by hand. `True` and `False` still force the behaviour. The YAML,
+  REST, Excel, Sheets and Streamlit front ends follow the same default
+  (`auto` in the Excel and Sheets templates). **All-categorical searches
+  that used to stop at the number of level combinations with a "target not
+  met" warning now return a larger, replicated design that meets the
+  target.**
+- When replication is switched off and every factor is categorical, the
+  "candidate set supports at most n runs" error now says to allow
+  replication. It used to suggest raising `candidate_points`, which cannot
   help in that case.
+
+### Documentation
+
+- `tol_power` is now described accurately everywhere: a design whose power
+  is within `tol_power` (default 0.001) below the target counts as meeting
+  it, so `achieved_power` can read 0.799 against a 0.80 target with
+  `target_met=True`. The user guide's troubleshooting section stated the
+  default as 0.005; it is 0.001.
+- New recipe 10: an A/B test.
 
 ## [0.1.3] — 2026-12-06
 

@@ -156,16 +156,19 @@ def _capped_search_max_n(
     filtering).
     """
     if n_ceiling < lo:
-        if factors and all(isinstance(spec, list) for spec in factors.values()):
+        from .candidate import spec_cat_cols
+
+        if factors and len(spec_cat_cols(factors)) == len(factors):
             # Every factor is categorical, so the candidate set is just the
             # level combinations and cannot grow: the design needs replication.
+            # Reached only when replication was switched off explicitly (or for
+            # split-plot designs); the automatic default allows it.
             raise ValueError(
                 f"All factors are categorical, so there are only {n_ceiling} distinct "
-                f"factor combinations, and by default each can be used once. The model "
-                f"needs at least n={lo} runs, so combinations must be repeated. Set "
-                f"DesignOptions(preallocate_categorical=True) to allow replicated runs "
-                f"(this is the usual setting for A/B tests and other all-categorical "
-                f"comparisons)."
+                f"factor combinations, and without replication each is used at most "
+                f"once. The model needs at least n={lo} runs, so combinations must be "
+                f"repeated. Set DesignOptions(preallocate_categorical=True), or leave "
+                f"it unset, to allow replicated runs."
             )
         raise ValueError(
             f"The candidate set supports at most n={n_ceiling} runs, but the "
@@ -426,6 +429,7 @@ def find_optimal_design(
     # Resolve discriminated {"type": ...} factor specs and warn on the
     # ambiguous [a, b]-under-C(...) case (UX-5) before anything consumes them.
     factors = normalize_factors(factors, formula)
+    design_opts = design_opts.with_resolved_preallocation(factors)
     validate_factors(factors)
     p = _validate_api_inputs(formula, factors, power_cfg)
 
@@ -1689,6 +1693,7 @@ def find_multiresponse_design(
         _reporter.emit(Phase.VALIDATING, message="Validating inputs", force=True)
 
     factors = normalize_factors(factors, formula)  # UX-5
+    design_opts = design_opts.with_resolved_preallocation(factors)
     validate_factors(factors)
     is_sp = _is_split_plot(design_opts)
 

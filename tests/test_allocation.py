@@ -286,7 +286,7 @@ class TestDesignOptionsAllocationValidation:
 
     def test_valid_defaults_no_error(self):
         opts = DesignOptions()
-        assert opts.preallocate_categorical is False
+        assert opts.preallocate_categorical is None  # automatic
         assert opts.alloc_min_per_cell == 1
         assert opts.alloc_max_per_cell is None
         assert opts.alloc_wynn_max_iter == 500

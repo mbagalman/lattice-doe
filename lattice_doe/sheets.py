@@ -299,7 +299,11 @@ def _parse_config_sheet(
     n_blocks_raw = _int("n_blocks", 0)
     block_factor_name_raw = settings.get("block_factor_name", "Block").strip() or "Block"
     # Categorical pre-allocation options (Enhancement 26)
-    preallocate_categorical = _bool("preallocate_categorical", False)
+    # "auto" or blank = automatic (on when every factor is categorical).
+    _prealloc_raw = settings.get("preallocate_categorical", "").strip().lower()
+    preallocate_categorical: Optional[bool] = (
+        None if _prealloc_raw in ("", "auto") else _bool("preallocate_categorical", False)
+    )
     alloc_min_per_cell = _int("alloc_min_per_cell", 1)
     alloc_max_per_cell_raw = _int("alloc_max_per_cell", 0)  # 0 → None (no limit)
     # Split-plot options (Enhancement 22)
@@ -1037,8 +1041,8 @@ _TEMPLATE_ROWS: Dict[str, List[List[str]]] = {
         # Blocked design: set n_blocks >= 2 to enable; 0 = unblocked (default).
         ["n_blocks", "0"],
         ["block_factor_name", "Block"],
-        # Categorical pre-allocation: set to true to enable Wynn algorithm.
-        ["preallocate_categorical", "false"],
+        # Categorical pre-allocation: auto (on when every factor is categorical), true or false.
+        ["preallocate_categorical", "auto"],
         ["alloc_min_per_cell", "1"],
         ["alloc_max_per_cell", "0"],  # 0 = no upper limit
         # Split-plot: set htc_factors and n_whole_plots >= 2 to enable.
@@ -1068,8 +1072,8 @@ _TEMPLATE_ROWS: Dict[str, List[List[str]]] = {
         # Blocked design: set n_blocks >= 2 to enable; 0 = unblocked (default).
         ["n_blocks", "0"],
         ["block_factor_name", "Block"],
-        # Categorical pre-allocation: set to true to enable Wynn algorithm.
-        ["preallocate_categorical", "false"],
+        # Categorical pre-allocation: auto (on when every factor is categorical), true or false.
+        ["preallocate_categorical", "auto"],
         ["alloc_min_per_cell", "1"],
         ["alloc_max_per_cell", "0"],  # 0 = no upper limit
         # Split-plot: set htc_factors and n_whole_plots >= 2 to enable.
@@ -1106,7 +1110,7 @@ _TEMPLATE_ROWS: Dict[str, List[List[str]]] = {
         ["random_state", "123"],
         ["n_blocks", "0"],
         ["block_factor_name", "Block"],
-        ["preallocate_categorical", "false"],
+        ["preallocate_categorical", "auto"],
         ["alloc_min_per_cell", "1"],
         ["alloc_max_per_cell", "0"],
         ["htc_factors", ""],
@@ -1143,7 +1147,7 @@ _TEMPLATE_ROWS: Dict[str, List[List[str]]] = {
         ["random_state", "123"],
         ["n_blocks", "0"],
         ["block_factor_name", "Block"],
-        ["preallocate_categorical", "false"],
+        ["preallocate_categorical", "auto"],
         ["alloc_min_per_cell", "1"],
         ["alloc_max_per_cell", "0"],
         ["htc_factors", ""],
@@ -1175,7 +1179,7 @@ _TEMPLATE_ROWS: Dict[str, List[List[str]]] = {
         ["random_state", "123"],
         ["n_blocks", "0"],
         ["block_factor_name", "Block"],
-        ["preallocate_categorical", "false"],
+        ["preallocate_categorical", "auto"],
         ["alloc_min_per_cell", "1"],
         ["alloc_max_per_cell", "0"],
         ["htc_factors", ""],
