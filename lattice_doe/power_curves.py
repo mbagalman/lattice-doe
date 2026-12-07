@@ -182,7 +182,7 @@ def power_curve_by_n(
             # spec for categorical resolution inside the builder (TD-9). The
             # builder falls back to a plain search at n too small for the
             # per-cell minimums, so small-n sweep points remain feasible.
-            preallocate_categorical=design_opts.preallocate_categorical,
+            preallocate_categorical=bool(design_opts.preallocate_categorical),
             alloc_min_per_cell=design_opts.alloc_min_per_cell,
             alloc_max_per_cell=design_opts.alloc_max_per_cell,
             alloc_wynn_max_iter=design_opts.alloc_wynn_max_iter,
@@ -394,7 +394,7 @@ def power_curve_by_effect(
         # Forward the allocation options (previously dropped here, so the
         # fixed-n design silently ignored preallocate_categorical) and the
         # factor spec for categorical resolution inside the builder (TD-9).
-        preallocate_categorical=design_opts.preallocate_categorical,
+        preallocate_categorical=bool(design_opts.preallocate_categorical),
         alloc_min_per_cell=design_opts.alloc_min_per_cell,
         alloc_max_per_cell=design_opts.alloc_max_per_cell,
         alloc_wynn_max_iter=design_opts.alloc_wynn_max_iter,
@@ -734,7 +734,7 @@ def power_surface_2d(
                 workers=design_opts.workers,
                 parallel_seed_stride=design_opts.parallel_seed_stride,
                 jitter=design_opts.xtx_jitter,
-                preallocate_categorical=design_opts.preallocate_categorical,
+                preallocate_categorical=bool(design_opts.preallocate_categorical),
                 alloc_min_per_cell=design_opts.alloc_min_per_cell,
                 alloc_max_per_cell=design_opts.alloc_max_per_cell,
                 alloc_wynn_max_iter=design_opts.alloc_wynn_max_iter,

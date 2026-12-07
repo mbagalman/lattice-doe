@@ -223,7 +223,7 @@ class TestPowerCurveByN:
             delta=[1.0, 1.0],
             sigma=1.0,
         )
-        opts = DesignOptions(random_state=0, starts=2)
+        opts = DesignOptions(random_state=0, starts=2, preallocate_categorical=False)
         with pytest.raises(ValueError, match="exceeds the candidate set size"):
             power_curve_by_n(
                 "1 + C(g)",

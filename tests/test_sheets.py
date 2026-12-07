@@ -698,10 +698,10 @@ class TestCR21BlockedPreAllocFields:
         assert design_opts.preallocate_categorical is True
         assert design_opts.alloc_min_per_cell == 2
 
-    def test_preallocate_categorical_false_by_default(self):
+    def test_preallocate_categorical_automatic_by_default(self):
         rows = self._base_rows([])
         _, _, _, design_opts, _ = _parse_config_sheet(_make_mock_worksheet(rows))
-        assert design_opts.preallocate_categorical is False
+        assert design_opts.preallocate_categorical is None
 
     def test_alloc_max_per_cell_zero_maps_to_none(self):
         rows = self._base_rows([
