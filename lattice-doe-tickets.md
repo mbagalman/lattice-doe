@@ -12,6 +12,10 @@ package surface area is already large (linear/R²/GLM power, multi-response,
 blocked, split-plot, CLI, Streamlit, API server, Sheets, Excel, reports).
 The gap is not features — it's distribution, trust, and usability.
 
+**Update 2026-12-06:** v0.1.0 through v0.2.0 are now on PyPI. See "Post-release
+follow-ups (opened 2026-12-06)" near the end of this file for what shipped and the tickets
+it left open (TICKET-040 to TICKET-045).
+
 ## Strategic framing
 
 **The most valuable next phase is to make the core workflow boringly
@@ -851,6 +855,7 @@ pull time.
     `resample_rounds_used`
 
 ### TICKET-011B: Example notebook gallery
+- **Status:** Done — 2026-12-06 (v0.1.1), with a smaller scope than written below: six executed notebooks under `examples/` (pricing test, constrained screening, binomial dose-response, split-plot bakery, multi-response formulation, augmenting a pilot) with an index, structural tests on every PR and re-execution in the weekly slow suite. Not built through `nbsphinx`/`myst-nb`; that waits on a docs site (TICKET-011A). Notebook 3 was re-run for 0.2.0.
 - **Sources:** ChatGPT, Grok, Gemini
 - **Depends on:** TICKET-011A
 - **Why:** Domain examples convert browsers into users. Skeleton ships
@@ -1006,6 +1011,7 @@ pull time.
   - At least one notebook walks through pilot → augment → analyze
 
 ### TICKET-025: Broader GLM coverage
+- **Status:** Partly done — 2026-12-06 (v0.2.0). Per-run Fisher weights under the alternative now drive the power calculation (derived from `L`, `delta` and `baseline`; no user-supplied β needed), validated against simulation. Still open here: Gamma and Negative Binomial families, split-plot GLM. The weighted design search moved to TICKET-042 and an explicit reference point to TICKET-040.
 - **Sources:** Grok
 - **Depends on:** TICKET-023
 - **Why:** Current GLM is Wald-only with single null-baseline Fisher
@@ -1191,6 +1197,122 @@ pull time.
   - At least three external tools benchmarked on at least three problem
     types
   - Results reproduce in CI on a known fixture
+
+---
+
+## Post-release follow-ups (opened 2026-12-06)
+
+State as of 2026-12-06: v0.1.0, 0.1.1, 0.1.2, 0.1.3 and 0.2.0 are on PyPI, all published
+through `publish.yml` (Trusted Publishing). The fixes shipped in those releases are recorded
+finding by finding in `docs/planning/ENHANCEMENTS.md`, section "Post-release fixes and
+follow-ups (2026-12-06)" (IDs RL-1 to RL-6), and in `CHANGELOG.md`. In short:
+
+- 0.1.1: examples gallery (TICKET-011B) and two bugs it surfaced (NaN power / inflated MDE;
+  importing the package forced the Agg matplotlib backend).
+- 0.1.2: `power_curve_by_wp` df default (RL-1).
+- 0.1.3: split-plot designs evaluated correctly by `power_sensitivity`,
+  `min_detectable_effect` and `robustness_report` (RL-2).
+- 0.2.0: A/B tests and other all-categorical designs work with default options (RL-4);
+  `tol_power` documented accurately (RL-5); GLM power weighted under the alternative (RL-6).
+
+The tickets below are what that work left open. Lighter P1+ format.
+
+### TICKET-040: Let the user name the GLM reference point
+- **Status:** Open. Ledger ID RL-7.
+- **Priority:** P2
+- **Release target:** v0.2.x
+- **Depends on:** None.
+- **Why:** Since 0.2.0, `baseline` is the mean at a built-in reference point: the first
+  level of each categorical factor, and each continuous factor at 0 or the bound nearest 0.
+  That is right for an A/B test (control arm) and a dose range starting at 0. For a contrast
+  built from two scenarios the user usually means "the rate in scenario A", which need not
+  be that point, and for a contrast across several coefficients the minimum-norm split of
+  the effect (`β = L⁺δ`) is a convention.
+- **Tasks:**
+  - Add a way to state the reference: a `baseline_at={factor: value}` scenario on
+    `PowerGLMContrastConfig`, resolved to a model row wherever the formula is known, or a
+    helper returning `(L, delta, reference)` from two scenarios.
+  - Thread it through `glm_row_weights` and every `glm_contrast_power` call site.
+  - Add the `weights` key (and the reference, if scenario-based) to the Excel and Sheets
+    templates; today only Python, YAML and REST accept `weights`.
+- **Acceptance criteria:**
+  - With scenario A as the reference, the expected rate at A equals `baseline` and at B
+    equals the rate implied by `delta`, for raw-unit continuous factors whose range excludes 0.
+  - Default behaviour unchanged when no reference is given.
+  - Simulation check in the fast suite, as for RL-6.
+
+### TICKET-041: Split-plot support in the design-building power curves
+- **Status:** Open. Ledger ID RL-8.
+- **Priority:** P2
+- **Release target:** v0.3
+- **Depends on:** None.
+- **Why:** `power_curve_by_n`, `power_curve_by_effect`, `power_surface_2d`,
+  `power_curve_by_n_multiresponse` and `multiresponse_sensitivity` build completely
+  randomized designs. Since 0.1.3 they warn when `design_opts.split_plot` is set instead of
+  silently overstating power, but they still cannot answer the question for a split-plot
+  study. `power_curve_by_wp` covers the by-size case only.
+- **Tasks:**
+  - Build split-plot designs at each grid point and evaluate with `contrast_power_sp` /
+    `global_r2_power_sp`.
+  - Decide what "n" means on the x-axis for a split-plot curve (whole plots at fixed
+    sub-plots per whole plot, or total runs).
+  - Remove the warning once supported.
+- **Acceptance criteria:**
+  - Each function's value at the searched design's size equals `find_optimal_design`'s
+    `achieved_power` for the same options.
+
+### TICKET-042: Weighted design search for GLM
+- **Status:** Open (deferred). Ledger ID RL-9; original tickets GL-10 and GL-11 in
+  `docs/planning/glm-support-ticket-pack.md`. Supersedes the "per-point Fisher weights" task
+  of TICKET-025, whose power half shipped in 0.2.0.
+- **Priority:** P3
+- **Release target:** v0.3
+- **Depends on:** TICKET-040 is helpful but not required.
+- **Why:** The search still chooses designs by the unweighted I/D/A criterion and then
+  evaluates them with the corrected power. The reported power is right for the design
+  returned, but the design is not optimal for unequal weights (for an A/B test the best
+  allocation is slightly unequal).
+- **Tasks:** as written in GL-10 (weighted Fedorov exchange) and GL-11 (API switch).
+- **Acceptance criteria:**
+  - With uniform weights the weighted search reproduces the current design.
+  - For a large-effect two-group case the weighted design needs no more runs than the
+    unweighted one at the same power.
+
+### TICKET-043: Make "within tolerance" visible in the report
+- **Status:** Open. Ledger ID RL-10.
+- **Priority:** P3
+- **Release target:** v0.2.x
+- **Why:** A design whose power is up to `tol_power` (0.001) below the target reports
+  `target_met=True` with no other signal. The rule is documented since 0.2.0, but a reader
+  of the report alone sees 0.799 against a 0.80 target.
+- **Tasks:**
+  - Add a report field or note when `achieved_power < target_power` and the target counts
+    as met; surface it in the CLI summary, the HTML report and the Streamlit results page.
+  - Decide separately whether to tighten the default `tol_power` (changes run counts by one
+    or two, so it needs an explicit decision).
+- **Acceptance criteria:**
+  - The shortfall is stated wherever "target met" is shown.
+
+### TICKET-044: One warning per call for R² sweeps on split-plot designs
+- **Status:** Open. Ledger ID RL-11.
+- **Priority:** P3
+- **Release target:** v0.2.x
+- **Why:** Since 0.1.3, `power_sensitivity` in R² mode on a split-plot design emits the
+  `global_r2_power_sp` "approximates the split-plot noncentrality" warning once per
+  evaluation point.
+- **Acceptance criteria:**
+  - One warning per public call.
+
+### TICKET-045: Confirm the slow suite on 0.2.0
+- **Status:** Open. Ledger ID RL-12.
+- **Priority:** P3
+- **Why:** The last green slow-suite run (47721041263) was on `master` before PRs #20 and
+  #21. Per-PR CI runs the fast suite only. Four fast tests had asserted the old
+  `preallocate_categorical` default; slow tests may as well.
+- **Tasks:** check the next weekly `slow-suite.yml` run, or dispatch it on `master`; fix any
+  test that assumes the old default or the old GLM numbers.
+- **Acceptance criteria:**
+  - A green slow-suite run on a commit at or after v0.2.0.
 
 ---
 
