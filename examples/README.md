@@ -22,7 +22,7 @@ cd lattice-doe/examples
 jupyter lab
 ```
 
-The notebooks need `lattice-doe` 0.1.1 or later. Version 0.1.0 has two bugs they would run into: `min_detectable_effect` can return an inflated value, and importing the package turns off inline plots in Jupyter.
+The notebooks need `lattice-doe` 0.1.1 or later; notebook 3 shows output from 0.2.0, which changed how power for yes/no and count outcomes is calculated, so earlier versions give different numbers there. Version 0.1.0 has two bugs they would run into: `min_detectable_effect` can return an inflated value, and importing the package turns off inline plots in Jupyter.
 
 Every notebook sets `random_state`, so you should get the same designs shown here. Results can differ slightly across versions of NumPy and SciPy.
 

@@ -456,9 +456,11 @@ Tests H₀: R² = 0 (all slopes are zero) using the omnibus F-test.
 
 Tests H₀: Lβ = 0 using a Wald chi-square statistic for binomial (logistic) or Poisson GLM responses.
 
-The design search uses a **null-based locally optimal** information matrix: `M = w · X'X` where `w = p₀(1 − p₀)` (binomial) or `w = μ₀` (Poisson). Because `w` is a positive scalar it cancels from I/D/A criteria, so the Fedorov exchange is structurally identical to OLS — only the power calculation changes.
+Each run is weighted by how informative it is at its own expected response under the alternative: `μ(1 − μ)` for binomial, `μ` for Poisson. For a two-group comparison this reproduces the usual two-proportion sample-size formula. The design search itself is the same as for a linear model; only the power calculation differs.
 
-> **Approximation scope.** The Fisher weight `w` is a single scalar evaluated at the null baseline and applied uniformly to every design point. This is accurate when the true operating point is close to the baseline. For designs with wide covariate ranges and substantial slope effects, the true per-point weights `wᵢ = p(xᵢ)(1−p(xᵢ))` will vary across the design, and the constant-weight approximation may over- or understate power. Validate results via simulation when slopes are large relative to the baseline.
+`baseline` is the expected response at the **reference point**: the first level of each categorical factor, and for each continuous factor the value 0, or the bound nearest 0 if its range excludes 0. In an A/B test that is the control rate; in a dose-response study starting at 0 mg it is the placebo rate.
+
+> **Accuracy.** This is a large-sample approximation, typically within a point or two of simulated power. Check by simulation for small studies, rates near 0 or 1, or very large effects ([example notebook](https://github.com/mbagalman/lattice-doe/blob/master/examples/03_dose_response_glm.ipynb)). Before version 0.2 every run was given the weight at `baseline`, which is accurate only for small effects; pass `weights="null"` to reproduce those numbers.
 
 ```python
 from lattice_doe import PowerGLMContrastConfig
@@ -469,7 +471,7 @@ L, delta = contrast_from_scenarios(formula, factors, scenario_a, scenario_b, ses
 power_cfg = PowerGLMContrastConfig(
     L=L,
     delta=delta,           # effect on the linear-predictor (log-odds / log-rate) scale
-    baseline=0.30,         # p₀ for binomial (0 < p₀ < 1) or μ₀ for Poisson (> 0)
+    baseline=0.30,         # response at the reference point: p₀ (binomial) or μ₀ (Poisson)
     family="binomial",     # "binomial" or "poisson"
     link=None,             # None → canonical link (logit / log); or explicit "logit" / "log"
     alpha=0.05,
@@ -522,9 +524,10 @@ lattice --template glm-poisson  > glm_config.yml
 |---|---|---|---|
 | `L` | array (q×p) | — | Contrast matrix; must match model matrix column count |
 | `delta` | array (q,) | — | Effect sizes on the linear-predictor scale (log-odds for binomial, log-rate for Poisson) |
-| `baseline` | float | — | Baseline mean on the response scale: probability ∈ (0, 1) for binomial; expected count > 0 for Poisson |
+| `baseline` | float | — | Mean on the response scale at the reference point (first level of each categorical factor; continuous factors at 0, or the bound nearest 0): probability ∈ (0, 1) for binomial; expected count > 0 for Poisson |
 | `family` | `"binomial"` \| `"poisson"` | `"binomial"` | Response distribution family |
 | `link` | `"logit"` \| `"log"` \| `None` | `None` | Link function; `None` selects the canonical link for the family |
+| `weights` | `"alternative"` \| `"null"` | `"alternative"` | Where the variance is evaluated for power: at each run's expected response under the alternative, or at `baseline` for every run (pre-0.2 behaviour) |
 | `alpha` | float | `0.05` | Significance level |
 | `power` | float | `0.80` | Target power |
 | `max_n` | int | `2000` | Hard cap on sample size search |

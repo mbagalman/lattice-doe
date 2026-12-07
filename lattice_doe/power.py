@@ -18,8 +18,8 @@ Core steps:
        power = 1 - F_{df1, df2, λ}(Fcrit)
    - Noncentral chi-square for GLM Wald tests:
        power = 1 - χ²_{q, λ}(χ²crit)
-     where the noncentrality λ = w · δᵀ [L(X'X)⁻¹Lᵀ]⁺ δ
-     and w = glm_fisher_weight(cfg) (scalar Fisher information weight).
+     where the noncentrality λ = δᵀ [L(X'WX)⁻¹Lᵀ]⁺ δ
+     and W holds each run's Fisher weight under the alternative.
 
 Notes:
 ------
@@ -42,7 +42,7 @@ from .config import (
     PowerGLMContrastConfig,
     ResponseSpec,
     SplitPlotOptions,
-    glm_fisher_weight,
+    glm_row_weights,
 )
 
 try:
@@ -375,36 +375,20 @@ def glm_contrast_power(
 ) -> ContrastPowerResult:
     """Power for a GLM linear contrast via Wald chi-square test.
 
-    Uses a null-based locally optimal approximation: the Fisher information
-    weight ``w = glm_fisher_weight(cfg)`` is a positive scalar evaluated at
-    the null (baseline), so noncentrality is:
+    The noncentrality uses the Fisher information of the design under the
+    alternative, with each run weighted by the variance function at its own
+    expected response (see :func:`lattice_doe.config.glm_row_weights`):
 
-        λ = w · δᵀ [L (X'X)⁻¹ Lᵀ]⁺ δ
+        λ = δᵀ [L (X'WX)⁻¹ Lᵀ]⁺ δ,   W = diag(wᵢ)
 
-    Power is then computed from the noncentral chi-square distribution:
+    The test statistic follows χ²(q, λ) under H1, where q = rank(L).
+    With ``cfg.weights == "null"`` every run gets the scalar weight at the
+    baseline, ``λ = w · δᵀ [L (X'X)⁻¹ Lᵀ]⁺ δ``, which is accurate only for
+    small effects.
 
-        χ²_crit = χ²_{1−α}(q)
-        power   = 1 − χ²_{q, λ}(χ²_crit)
-
-    where ``q = rank(L)``.  This is equivalent to OLS contrast power with
-    effective residual std ``σ_eff = 1/√w``.
-
-    .. note:: **Approximation scope.**
-        ``w`` is a single scalar derived from ``cfg.baseline`` and applied
-        uniformly across all rows of ``X``.  In the general GLM design
-        setting the weight varies per design point (it depends on the
-        linear predictor at each point under the true parameter vector).
-        The approximation is accurate when the true means stay close to
-        the baseline and degrades as slope magnitudes and factor ranges
-        grow.  The direction of the error depends on where the baseline
-        sits: for a logistic model with baseline probability near 0.5 the
-        null weight w = p(1−p) is at its maximum, so real effects (which
-        push probabilities toward the extremes) make this estimate
-        **optimistic**; for baselines near 0 or 1 with effects toward 0.5
-        it is conservative.  Use results from this function as a planning
-        approximation and validate via simulation for studies with large
-        effects or wide covariate ranges (per-point weights under H1 are
-        tracked as GL-10/GL-11).
+    This is a large-sample approximation, typically within a point or two of
+    simulated power; validate by simulation for small studies, rates near 0
+    or 1, or very large effects.
 
     Parameters
     ----------
@@ -436,22 +420,24 @@ def glm_contrast_power(
     if q <= 0:
         raise ValueError("Contrast matrix L has rank 0; must have rank > 0.")
 
-    # Fisher information weight at null (scalar)
-    w = glm_fisher_weight(cfg)
-
-    # Weighted XtX inverse (w cancels in ratio, kept for clarity)
-    XtX_inv = _pinv_xtx(X, jitter=jitter)
-    V_unscaled = _symmetrize(L @ XtX_inv @ L.T)
+    # Per-run Fisher weights: at each run's expected response under the
+    # alternative (default), or the scalar null weight when cfg.weights="null".
+    # V is the Wald covariance of L·β̂: L (X'WX)⁻¹ Lᵀ, via Xw = sqrt(W)·X.
+    w_rows = glm_row_weights(cfg, X)
+    Xw = np.asarray(X, dtype=float) * np.sqrt(w_rows)[:, None]
+    XtWX_inv = _pinv_xtx(Xw, jitter=jitter)
+    V_unscaled = _symmetrize(L @ XtWX_inv @ L.T)
 
     rank_V = np.linalg.matrix_rank(V_unscaled)
     if rank_V == 0:
         raise ValueError(
-            "Contrast variance matrix L @ (X'X)⁻¹ @ Lᵀ has rank 0; " "the contrast is not testable."
+            "Contrast variance matrix L @ (X'WX)⁻¹ @ Lᵀ has rank 0; "
+            "the contrast is not testable."
         )
 
     V_inv = np.linalg.pinv(V_unscaled)
     _check_delta_consistency(V_unscaled, V_inv, delta)
-    lam = float(w * (delta @ V_inv @ delta))
+    lam = float(delta @ V_inv @ delta)
     lam = max(0.0, lam)
 
     # Critical chi-square value and power

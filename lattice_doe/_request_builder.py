@@ -186,6 +186,7 @@ def build_power_cfg(
                 max_n=max_n,
                 max_iter=max_iter,
                 tol_power=tol_power,
+                weights=str(d.get("weights", "alternative")),  # type: ignore[arg-type]
             )
         except (ValueError, TypeError) as e:
             raise error_cls(f"{_ctx}invalid PowerGLMContrastConfig: {e}") from e

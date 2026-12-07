@@ -728,8 +728,9 @@ def power_curve_by_baseline(
     sensitivity analysis: "if my true baseline rate differs from my
     assumption, how does power change?"
 
-    For binomial models, p₀ = 0.5 maximises the Fisher information weight
-    w = p₀(1−p₀), so power peaks near 0.5 and declines toward 0 or 1.
+    For binomial models a run with expected response μ carries information in
+    proportion to μ(1−μ), so power is highest when the expected responses
+    across the design sit around 0.5 and declines as they approach 0 or 1.
     For Poisson models, power increases monotonically with μ₀ because
     w = μ₀.
 
@@ -854,6 +855,11 @@ def min_detectable_effect(
         ``n``              Number of runs in the fixed design.
         ``mode``           ``"contrast"`` or ``"r2"``.
 
+    For GLM configs ``mode`` is ``"glm"`` and ``mde`` can be ``inf``: with a
+    binary or count outcome a very large effect drives the expected responses
+    toward 0 or 1, where runs carry little information, so a small design may
+    never reach the target power at any effect size.
+
     Split-plot designs
     ------------------
     When *design_df* has a ``__wp_id__`` column **and**
@@ -936,21 +942,27 @@ def min_detectable_effect(
             res = glm_contrast_power(_tmp, X, jitter=jitter)
             return float(res.power)
 
-        lo_s, hi_s = 0.0, 20.0
-        for _ in range(20):
-            if _pwr_glm(hi_s) >= target_power:
-                break
-            hi_s *= 2.0
-        else:
+        # Wald power is not monotone in the effect: a very large effect pushes
+        # the expected responses toward 0/1 (or a Poisson mean toward 0), where
+        # runs carry little information and power falls again. So find the
+        # smallest scale that reaches the target by scanning upward on a log
+        # grid, then bisect inside that bracket, rather than assuming that a
+        # large enough effect is always detectable.
+        _grid = np.geomspace(1e-3, 1e3, 121)
+        _grid_pwr = [_pwr_glm(float(g)) for g in _grid]
+        _hit = next((i for i, pw in enumerate(_grid_pwr) if pw >= target_power), None)
+        if _hit is None:
             return {
                 "mde": float("inf"),
                 "min_delta_lp": float("inf"),
-                "achieved_power": _pwr_glm(hi_s),
+                "achieved_power": float(max(_grid_pwr)),
                 "n": n,
                 "mode": "glm",
                 "family": power_cfg.family,
                 "baseline": float(power_cfg.baseline),
             }
+        lo_s = float(_grid[_hit - 1]) if _hit > 0 else 0.0
+        hi_s = float(_grid[_hit])
 
         for _ in range(max_iter):
             mid = (lo_s + hi_s) / 2.0

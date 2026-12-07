@@ -159,6 +159,7 @@ def pydantic_power_cfg_to_dataclass(
             tol_power=model.tol_power,
             max_iter=model.max_iter,
             max_n=model.max_n,
+            weights=model.weights,
         )
     return PowerR2Config(
         r2_target=model.r2_target,

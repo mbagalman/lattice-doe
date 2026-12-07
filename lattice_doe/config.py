@@ -841,28 +841,43 @@ class PowerGLMContrastConfig:
     Supports binomial (logistic) and Poisson families with their canonical
     link functions (logit and log respectively).
 
-    The design search uses a **null-based locally optimal** information matrix:
+    **Power** is computed from the information the design carries *under the
+    alternative*: each run is weighted by the variance function at its own
+    expected response,
 
-        M = w · X′X    where  w = p₀(1 − p₀)  [binomial]
-                               w = μ₀          [Poisson]
+        λ = δᵀ [L · (X′WX)⁻¹ · Lᵀ]⁻¹ δ,   W = diag(wᵢ),
+        wᵢ = μᵢ(1 − μᵢ)  [binomial]      wᵢ = μᵢ  [Poisson]
 
-    Because ``w`` is a positive scalar it cancels from I/D/A criteria, so
-    the Fedorov exchange is structurally identical to OLS.  Only the power
-    calculation differs — the test statistic follows a noncentral chi-square
-    distribution (df = number of contrast rows) rather than a noncentral F.
+    For a two-group comparison this reproduces the usual two-proportion
+    sample-size formula (variance taken at each group's own rate).
+
+    The expected responses μᵢ come from the smallest coefficient change that
+    produces the stated effect (``β = L⁺ δ``), anchored so that the mean equals
+    ``baseline`` at the **reference point**: every model column at 0, or at
+    the value nearest 0 that the design reaches when 0 is outside a column's
+    range.  In practice that is the first level of each categorical factor
+    and, for a continuous factor, 0 if its range includes 0 and otherwise the
+    bound nearest 0.  So in an A/B test ``baseline`` is the control rate, and
+    in a dose-response study it is the rate at dose 0.
+
+    ``weights="null"`` restores the older approximation, which gives every
+    run the weight at ``baseline`` (``λ = w · δᵀ[L(X′X)⁻¹Lᵀ]⁻¹δ``).  It is
+    accurate only for small effects: it understates the runs needed when the
+    effect moves the response away from 50% and overstates them when it moves
+    toward 50%.
+
+    The **design search** itself is unchanged and does not use the weights:
+    designs are chosen by the ordinary I/D/A criteria and then evaluated with
+    the power calculation above.  The test statistic follows a noncentral
+    chi-square distribution (df = number of contrast rows).
 
     .. note:: **Approximation scope.**
-        The scalar weight ``w`` is evaluated once at the null baseline and
-        applied uniformly to every design point.  This is exact when all
-        predictors are at their reference levels (i.e., the true operating
-        point equals the null), and is a reasonable approximation for
-        moderate effects.  For realistic designs with substantial covariate
-        ranges and nonzero slopes the true Fisher information weight varies
-        per design point (``wᵢ = p(xᵢ)(1−p(xᵢ))`` for binomial), so the
-        constant-weight approximation may overstate or understate power.
-        Full point-wise GLM-optimal design (where each candidate point
-        carries its own Fisher weight derived from a nominal parameter
-        vector) is a planned future enhancement.
+        This is a large-sample Wald approximation.  It is typically within a
+        point or two of simulated power; validate by simulation for small
+        studies, rates near 0 or 1, or very large effects.  When the contrast
+        involves several coefficients, how the effect is shared among them
+        (and hence the rates at intermediate design points) is a convention,
+        not something the contrast determines.
 
     Parameters
     ----------
@@ -880,7 +895,7 @@ class PowerGLMContrastConfig:
 
         Zero or near-zero values are rejected.
     baseline : float
-        Baseline mean on the **response scale** at the null / reference point.
+        Mean on the **response scale** at the reference point (see above).
 
         * Binomial: event probability ∈ (0, 1), e.g. ``0.20`` for 20 % baseline.
         * Poisson: expected count > 0, e.g. ``2.5`` events per unit.
@@ -896,6 +911,10 @@ class PowerGLMContrastConfig:
         Significance level for the Wald chi-square test.
     power : float, default 0.80
         Desired statistical power.
+    weights : {'alternative', 'null'}, default 'alternative'
+        Where the variance function is evaluated for the power calculation:
+        at each run's expected response under the alternative (default), or
+        at ``baseline`` for every run (the pre-0.2 behaviour).
     tol_power : float, default 1e-3
         How far below ``power`` a design may fall and still count as meeting
         the target.  The search returns the smallest design whose power is at
@@ -924,11 +943,14 @@ class PowerGLMContrastConfig:
     tol_power: float = 1e-3
     max_iter: int = 200
     max_n: int = 2000
+    weights: Literal["alternative", "null"] = "alternative"
 
     def __post_init__(self) -> None:
         # --- Type and shape normalisation ---
         self.L = np.atleast_2d(self.L)
         self.delta = np.atleast_1d(self.delta)
+        if self.weights not in ("alternative", "null"):
+            raise ValueError(f"weights must be 'alternative' or 'null', got {self.weights!r}")
 
         # --- Shape validation ---
         if self.L.ndim != 2:
@@ -1062,6 +1084,34 @@ def glm_fisher_weight(cfg: "PowerGLMContrastConfig") -> float:
     if cfg.family == "binomial":
         return cfg.baseline * (1.0 - cfg.baseline)
     return float(cfg.baseline)  # Poisson: w = μ₀
+
+
+def glm_row_weights(cfg: "PowerGLMContrastConfig", X: np.ndarray) -> np.ndarray:
+    """Per-run Fisher weights for design matrix *X* under the alternative.
+
+    The alternative is the minimum-norm coefficient shift that produces the
+    contrast effect, ``β = L⁺ δ``, anchored so the mean equals
+    ``cfg.baseline`` at the reference point: each model column at 0, or at
+    the value nearest 0 within that column's range over the rows of *X*.
+    Returns ``wᵢ = μᵢ(1 − μᵢ)`` (binomial) or ``wᵢ = μᵢ`` (Poisson).
+
+    With ``cfg.weights == "null"`` every run gets :func:`glm_fisher_weight`.
+    """
+    X = np.asarray(X, dtype=float)
+    n = X.shape[0]
+    if cfg.weights == "null":
+        return np.full(n, glm_fisher_weight(cfg))
+    L = np.atleast_2d(np.asarray(cfg.L, dtype=float))
+    delta = np.asarray(cfg.delta, dtype=float).reshape(-1)
+    beta_shift = np.linalg.pinv(L) @ delta
+    x_ref = np.clip(0.0, X.min(axis=0), X.max(axis=0))
+    shift = (X - x_ref) @ beta_shift
+    if cfg.family == "binomial":
+        eta = np.log(cfg.baseline / (1.0 - cfg.baseline)) + shift
+        mu = 1.0 / (1.0 + np.exp(-np.clip(eta, -700.0, 700.0)))
+        return np.asarray(mu * (1.0 - mu))
+    eta = np.log(cfg.baseline) + shift
+    return np.asarray(np.exp(np.clip(eta, -700.0, 700.0)))
 
 
 # ---------------------------------------------------------------------
