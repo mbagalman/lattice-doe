@@ -3149,21 +3149,23 @@ class TestSplitPlotDesignEvaluation:
     FACTORS = {"Oven": (200.0, 250.0), "Time": (25.0, 45.0), "Hydration": (65.0, 80.0)}
 
     @pytest.fixture(scope="class")
-    def case(self):
+    @staticmethod
+    def case(request):
+        cls = request.cls
         import warnings
 
         from lattice_doe.contrasts import contrast_from_scenarios
 
         mid = {"Oven": 225.0, "Time": 35.0, "Hydration": 72.5}
         L, delta = contrast_from_scenarios(
-            self.FORMULA, self.FACTORS, dict(mid, Oven=200.0), dict(mid, Oven=250.0), sesoi=2.0
+            cls.FORMULA, cls.FACTORS, dict(mid, Oven=200.0), dict(mid, Oven=250.0), sesoi=2.0
         )
         cfg = PowerContrastConfig(L=L, delta=delta, power=0.80, sigma=1.0, max_n=60)
         sp = SplitPlotOptions(htc_factors=["Oven"], n_whole_plots=8, subplots_per_wp=3, eta=1.0)
         opts = DesignOptions(split_plot=sp, candidate_points=120, starts=2, random_state=3)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            res = find_optimal_design(self.FORMULA, self.FACTORS, cfg, opts)
+            res = find_optimal_design(cls.FORMULA, cls.FACTORS, cfg, opts)
         return cfg, opts, res["design_df"], res["report"]
 
     @staticmethod
@@ -3224,6 +3226,18 @@ class TestSplitPlotDesignEvaluation:
         shuffled = design.sample(frac=1, random_state=0).reset_index(drop=True)
         out = power_sensitivity(self.FORMULA, self.FACTORS, cfg, shuffled, design_opts=opts)
         assert out["nominal_power"] == pytest.approx(report["achieved_power"], abs=1e-9)
+
+    @pytest.mark.parametrize("eta_range", [None, (0.1, 2.0)])
+    def test_r2_sweep_warns_once(self, case, eta_range):
+        from lattice_doe.config import PowerR2Config
+
+        _, opts, design, _ = case
+        with pytest.warns(UserWarning, match="approximates the split-plot") as caught:
+            power_sensitivity(
+                self.FORMULA, self.FACTORS, PowerR2Config(r2_target=0.25),
+                design, design_opts=opts, r2_points=4, eta_range=eta_range, eta_points=3,
+            )
+        assert sum("approximates the split-plot" in str(w.message) for w in caught) == 1
 
     def test_warns_when_split_plot_options_missing(self, case):
         from lattice_doe.analysis import min_detectable_effect, robustness_report

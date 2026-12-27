@@ -930,6 +930,10 @@ class TestCR34ExtGLM:
         from lattice_doe.config import PowerGLMContrastConfig
         assert isinstance(power_cfg, PowerGLMContrastConfig)
         assert multi_cfg is None
+        rows[2:2] = [["weights", "null"], ["reference", "1,0,0.5"]]
+        _, _, cfg, _, _ = _parse_config_sheet(_make_mock_worksheet(rows))
+        assert cfg.weights == "null"
+        assert cfg.reference.tolist() == [1., 0., 0.5]
 
     def test_glm_poisson_settings_parses(self):
         """power_mode='glm' with Poisson family is accepted."""

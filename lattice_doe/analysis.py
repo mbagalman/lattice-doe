@@ -317,6 +317,7 @@ def _design_r2_power(
     lambda_mode: Any,
     df_num: Optional[int],
     jitter: float,
+    warn_approximation: bool = True,
 ) -> Tuple[float, float]:
     """Global R² power for a fixed design: GLS if split-plot, otherwise OLS."""
     if sp is None:
@@ -334,6 +335,7 @@ def _design_r2_power(
             df_method=sp.df_method,
             lambda_mode=lambda_mode,
             jitter=jitter,
+            warn_approximation=warn_approximation,
             htc_factor_cols=sp.htc_cols,
         )
     return float(res.power), float(res.lam)
@@ -362,6 +364,16 @@ def _tested_power_inputs(
         L_eff = align_contrast_to_columns(np.asarray(power_cfg.L), list(treat_names), list(names))
     r2_df = _r2_df_num(X[:, tested_idx]) if tested_idx is not None else None
     return L_eff, r2_df
+
+
+def _aligned_reference(
+    cfg: PowerGLMContrastConfig, formula: str, design: pd.DataFrame, names: List[str]
+) -> Optional[np.ndarray]:
+    """Insert zeroes for block columns exactly as for the treatment contrast."""
+    if cfg.reference is None:
+        return None
+    treat_names = build_model_matrix(formula, design)[1]
+    return align_contrast_to_columns(cfg.reference[None, :], list(treat_names), list(names))[0]
 
 
 def power_sensitivity(
@@ -508,7 +520,7 @@ def power_sensitivity(
             _all_fcols_eta,
         )
         _sigma_sp = power_cfg.sigma if isinstance(power_cfg, PowerContrastConfig) else 1.0
-        _eta_rows = []
+        _eta_rows: List[Dict[str, float]] = []
         for _eta in np.linspace(eta_range[0], eta_range[1], max(2, eta_points)):
             if isinstance(power_cfg, PowerContrastConfig):
                 _pr = contrast_power_sp(
@@ -533,6 +545,7 @@ def power_sensitivity(
                     alpha=power_cfg.alpha,
                     lambda_mode=power_cfg.lambda_mode,
                     jitter=jitter,
+                    warn_approximation=not _eta_rows,
                     htc_factor_cols=_htc_cols_eta,
                 )
             _eta_rows.append(
@@ -558,10 +571,17 @@ def power_sensitivity(
             raise ValueError("r2_points must be >= 2")
 
         r2_vals = np.linspace(r2_range[0], r2_range[1], r2_points)
-        rows = []
+        rows: List[Dict[str, float]] = []
         for r2 in r2_vals:
             pwr, lam = _design_r2_power(
-                _sp_eval, float(r2), X, power_cfg.alpha, power_cfg.lambda_mode, _r2_df, jitter
+                _sp_eval,
+                float(r2),
+                X,
+                power_cfg.alpha,
+                power_cfg.lambda_mode,
+                _r2_df,
+                jitter,
+                warn_approximation=not rows and _eta_sweep_df is None,
             )
             rows.append(
                 {
@@ -575,7 +595,14 @@ def power_sensitivity(
 
         # Nominal power at the configured r2_target
         nominal_pwr, _ = _design_r2_power(
-            _sp_eval, power_cfg.r2_target, X, power_cfg.alpha, power_cfg.lambda_mode, _r2_df, jitter
+            _sp_eval,
+            power_cfg.r2_target,
+            X,
+            power_cfg.alpha,
+            power_cfg.lambda_mode,
+            _r2_df,
+            jitter,
+            warn_approximation=False,
         )
 
         fig = None
@@ -771,12 +798,14 @@ def power_curve_by_baseline(
     _L_eff, _r2_df = _tested_power_inputs(X, _p_names, formula, design_df, cfg)
     jitter = design_opts.xtx_jitter
 
+    ref = _aligned_reference(cfg, formula, design_df, _p_names)
     baseline_vals = np.linspace(lo, hi, max(1, baseline_points))
     rows = []
     for b in baseline_vals:
         _tmp = copy.copy(cfg)
         object.__setattr__(_tmp, "baseline", float(b))
         object.__setattr__(_tmp, "L", _L_eff)  # aligned to X's columns (UX-62)
+        _tmp.reference = ref
         res = glm_contrast_power(_tmp, X, jitter=jitter)
         rows.append(
             {
@@ -934,11 +963,13 @@ def min_detectable_effect(
     elif isinstance(power_cfg, PowerGLMContrastConfig):
         # GLM: bisect over a multiplicative scale on delta (LP scale).
         base_delta = np.asarray(power_cfg.delta)
+        ref = _aligned_reference(power_cfg, formula, design_df, _p_names)
 
         def _pwr_glm(scale: float) -> float:
             _tmp = copy.copy(power_cfg)
             object.__setattr__(_tmp, "delta", base_delta * scale)
             object.__setattr__(_tmp, "L", _L_eff)  # aligned to X's columns (UX-62)
+            _tmp.reference = ref
             res = glm_contrast_power(_tmp, X, jitter=jitter)
             return float(res.power)
 

@@ -328,6 +328,8 @@ def _make_power_cfg(
                 L=L,
                 delta=delta,
                 baseline=float(baseline),
+                weights=cfg.get("weights", "alternative"),
+                reference=cfg.get("reference"),
                 family=str(family),
                 link=link,
                 alpha=alpha,
@@ -448,6 +450,8 @@ def _make_multi_response_cfg(
                             L=L,
                             delta=delta,
                             baseline=float(r_baseline),
+                            weights=r.get("weights", "alternative"),
+                            reference=r.get("reference"),
                             family=r_family,
                             link=r_link,
                             alpha=r_alpha,
@@ -727,6 +731,8 @@ family: binomial       # binomial | poisson
 link: logit            # logit (default for binomial) | log
 baseline: 0.30         # baseline response probability p₀  (0 < p₀ < 1)
 
+weights: alternative   # use "null" for the older constant-variance calculation
+# reference: [1, 0, 5, 0]  # optional model row, in L column order
 contrast:
   # Option 1 — scenario-based (recommended)
   scenario_a: {{A: low,  B: 5.0}}
@@ -773,6 +779,8 @@ family: poisson        # binomial | poisson
 link: log              # log (default for Poisson)
 baseline: 2.0          # baseline expected count μ₀  (> 0)
 
+weights: alternative   # use "null" for the older constant-variance calculation
+# reference: [1, 0, 5, 0]  # optional model row, in L column order
 contrast:
   # Option 1 — scenario-based (recommended)
   scenario_a: {{A: low,  B: 5.0}}
@@ -1053,6 +1061,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             f"elapsed={r.get('elapsed_sec', 0.0):.1f}s\n"
             f"  {result['spreadsheet_url']}"
         )
+        if r.get("tolerance_note"):
+            print(r["tolerance_note"])
         return 0
 
     # Handle --excel-template (create a starter workbook and exit)
@@ -1100,6 +1110,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             f"elapsed={r.get('elapsed_sec', 0.0):.1f}s\n"
             f"  {result['excel_path']}"
         )
+        if r.get("tolerance_note"):
+            print(r["tolerance_note"])
         return 0
 
     # --config is required for all other operations
@@ -1387,6 +1399,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         for k in ("n", "p", "df_num", "df_denom", "alpha", "target_power", "achieved_power"):
             if k in report:
                 print(f"{k:>15}: {report[k]}")
+        if report.get("tolerance_note"):
+            print(report["tolerance_note"])
         # Multi-response per-response powers
         if _is_multiresponse:
             for rspec in multi_cfg.responses:

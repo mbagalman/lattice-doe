@@ -837,6 +837,8 @@ class DesignWidget:
                     f"reason: {_report.get('termination_reason', 'unknown')})."
                     f"{_warn_lines}</span>"
                 )
+            elif _report.get("tolerance_note"):
+                self._status_html.value = _report["tolerance_note"]
             else:
                 self._status_html.value = (
                     "<span style='color:green'>✓ Design generated successfully.</span>"

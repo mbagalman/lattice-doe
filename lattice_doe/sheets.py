@@ -427,6 +427,8 @@ def _parse_config_sheet(
                         L=l_rows,
                         delta=delta_values,
                         baseline=glm_baseline,
+                        weights=settings.get("weights", "").strip() or "alternative",
+                        reference=settings.get("reference", ""),
                         family=glm_family,
                         link=glm_link,
                         alpha=alpha,
@@ -641,6 +643,8 @@ def _parse_config_sheet(
                         L=[L_vals],
                         delta=d_vals,
                         baseline=r_glm_baseline,
+                        weights=_rcell(16).strip() or "alternative",
+                        reference=_rcell(17).strip(),
                         family=r_glm_family or "binomial",
                         alpha=r_alpha,
                         power=r_power_v,
@@ -1102,6 +1106,8 @@ _TEMPLATE_ROWS: Dict[str, List[List[str]]] = {
         ["power", "0.80"],
         ["family", "binomial"],
         ["link", ""],  # blank = canonical logit link
+        ["weights", "alternative"],
+        ["reference", ""],
         ["baseline", "0.20"],  # P(event) under H₀
         ["max_n", "500"],
         ["criterion", "I"],
@@ -1139,6 +1145,8 @@ _TEMPLATE_ROWS: Dict[str, List[List[str]]] = {
         ["power", "0.80"],
         ["family", "poisson"],
         ["link", ""],  # blank = canonical log link
+        ["weights", "alternative"],
+        ["reference", ""],
         ["baseline", "2.0"],  # expected count (rate) under H₀
         ["max_n", "500"],
         ["criterion", "I"],
@@ -1168,7 +1176,7 @@ _TEMPLATE_ROWS: Dict[str, List[List[str]]] = {
     # Multi-response example: two R² responses, joint optimisation.
     # [RESPONSES] replaces [power_mode/r2_target/sigma] from [SETTINGS].
     # Column order: name|power_mode|sigma|alpha|power|weight|L_row|delta|r2_target|
-    #               formula|lambda_mode|max_n|max_iter|tol_power|family|baseline
+    #               formula|lambda_mode|max_n|max_iter|tol_power|family|baseline|weights|reference
     # Special rows before/after data: power_combination, sigma_joint
     "multiresponse": [
         [_SENTINEL_SETTINGS, ""],
@@ -1210,6 +1218,10 @@ _TEMPLATE_ROWS: Dict[str, List[List[str]]] = {
             "max_n",
             "max_iter",
             "tol_power",
+            "family",
+            "baseline",
+            "weights",
+            "reference",
         ],
         # Special rows:
         ["power_combination", "min"],

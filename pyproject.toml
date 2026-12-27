@@ -1,6 +1,6 @@
 [project]
 name = "lattice-doe"
-version = "0.2.0"
+version = "0.2.1"
 description = "Lattice DOE: power-assured optimal experimental designs for linear and GLM models."
 readme = "README.md"
 license = "MIT"
@@ -31,6 +31,7 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Topic :: Scientific/Engineering",
   "Topic :: Scientific/Engineering :: Mathematics",
 ]
@@ -142,7 +143,7 @@ lattice-api = "lattice_doe.api_server.main:run"
 lattice-app = "lattice_doe.app._launcher:main"
 
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 # The distribution claims exactly ONE top-level import name: lattice_doe.

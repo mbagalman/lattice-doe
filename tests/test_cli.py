@@ -73,6 +73,12 @@ class TestGLMCLI:
     # 2. _make_power_cfg builds PowerGLMContrastConfig from YAML dict
     # ------------------------------------------------------------------
 
+    def test_glm_weights_and_reference_forwarded(self):
+        cfg = dict(_glm_cfg_dict(), weights="null", reference=[1., 0.5])
+        result = _make_power_cfg(cfg, FORMULA, FACTORS, DesignOptions())
+        assert result.reference.tolist() == [1., 0.5]
+        assert result.weights == "null"
+
     def test_make_power_cfg_returns_glm_type_binomial(self):
         cfg = _glm_cfg_dict(family="binomial", baseline=0.3)
         result = _make_power_cfg(cfg, FORMULA, FACTORS, DesignOptions())

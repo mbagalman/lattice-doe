@@ -509,12 +509,14 @@ class TestErrorHandling:
         body = {
             "formula": "~ 1 + A",
             "factors": {"A": [-1, 1]},
-            "power_cfg": {"type": "r2", "r2_target": 0.15},
+            "power_cfg": {"type": "r2", "r2_target": 0.5, "max_n": 30},
+            "design_opts": {
+                "auto_candidate": False, "candidate_points": 80, "starts": 1, "random_state": 0,
+            },
         }
-        # We just check schema validation passes (422 only if bad schema)
-        # Actual compute error (ValueError from library) → 422 is also acceptable here
+        # Exercise the actual endpoint with a small deterministic search.
         r = await client.post("/design", json=body)
-        assert r.status_code in (200, 422)  # 422 only for compute/library errors
+        assert r.status_code == 200, r.text
 
 
 @pytest.mark.anyio
@@ -1327,10 +1329,13 @@ class TestGLMPydanticModels:
         from lattice_doe.api_server.models.common import PowerGLMContrastModel
 
         m = PowerGLMContrastModel(
-            L=[[0, 1]], delta=[0.4], baseline=0.3, family="binomial", link="logit"
+            L=[[0, 1]], delta=[0.4], baseline=0.3, family="binomial", link="logit",
+            reference=[1, 0.25], weights="null",
         )
         cfg = pydantic_power_cfg_to_dataclass(m)
         assert cfg.link == "logit"
+        assert cfg.reference.tolist() == [1., 0.25]
+        assert cfg.weights == "null"
 
     def test_glm_type_discriminator_in_union(self):
         """PowerCfgModel discriminates glm_contrast correctly."""

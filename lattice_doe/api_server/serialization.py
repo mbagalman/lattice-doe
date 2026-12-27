@@ -160,6 +160,7 @@ def pydantic_power_cfg_to_dataclass(
             max_iter=model.max_iter,
             max_n=model.max_n,
             weights=model.weights,
+            reference=None if model.reference is None else np.asarray(model.reference),
         )
     return PowerR2Config(
         r2_target=model.r2_target,

@@ -139,6 +139,16 @@ class TestGenerateReportHTML:
         parser.feed(html)
         assert not parser.errors, f"HTML parse errors: {parser.errors}"
 
+    def test_html_displays_tolerance_note(self, tmp_path):
+        result = _minimal_result()
+        note = "Target met within tolerance. Achieved power is 0.0007 below target."
+        result["report"].update(achieved_power=0.7993, target_power=0.8, target_met=True,
+                                tolerance_note=note)
+        out = tmp_path / "report.html"
+        generate_report(result=result, formula=FORMULA, factors=FACTORS,
+                        power_cfg=_contrast_cfg(), output_path=out, include_power_curve=False)
+        assert note in out.read_text(encoding="utf-8")
+
     def test_html_contains_key_sections(self, tmp_path):
         out = tmp_path / "report.html"
         generate_report(
@@ -558,6 +568,7 @@ class TestGLMDfLabel:
             delta=[0.5],
             family="binomial",
             baseline=0.2,
+            reference=[1, 0.25, 0],
         )
         result = _minimal_result()
         result["report"]["test_type"] = "wald_chi2"
@@ -571,5 +582,7 @@ class TestGLMDfLabel:
             include_power_curve=False,
         )
         html = out.read_text(encoding="utf-8")
+        assert "[1.0, 0.25, 0.0]" in html
+        assert "alternative" in html
         assert "df (num / denom)" not in html
         assert "df" in html  # the chi-square df box renders

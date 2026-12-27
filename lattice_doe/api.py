@@ -180,7 +180,9 @@ def _capped_search_max_n(
 
 
 def _termination_fields(
-    target_met: bool,
+    achieved: float,
+    target: float,
+    tolerance: float,
     capped: bool,
     it_count: int,
     max_iter: int,
@@ -191,6 +193,7 @@ def _termination_fields(
     successful one only by parsing warning strings; UIs and automation need
     structured ``status`` / ``target_met`` / ``termination_reason`` instead.
     """
+    target_met = achieved + tolerance >= target
     if target_met:
         reason = "target_reached"
     elif capped:
@@ -203,6 +206,11 @@ def _termination_fields(
         "status": "complete" if target_met else "partial",
         "target_met": bool(target_met),
         "termination_reason": reason,
+        "tolerance_note": (
+            f"Target met within tolerance. Achieved power is {target - achieved:.4g} below target."
+            if target_met and achieved < target
+            else None
+        ),
     }
 
 
@@ -607,7 +615,13 @@ def find_optimal_design(
 
     # GLM power reads L from its config object; give it the aligned L when blocked.
     if mode == "glm" and L_eff is not None and L_eff is not power_cfg.L:
-        glm_cfg_eff: Any = replace(cast(PowerGLMContrastConfig, power_cfg), L=L_eff)
+        glm_cfg = cast(PowerGLMContrastConfig, power_cfg)
+        ref = glm_cfg.reference
+        if ref is not None:
+            ref = align_contrast_to_columns(
+                ref[None, :], list(_treat_col_names), list(_aug_col_names)
+            )[0]
+        glm_cfg_eff: Any = replace(glm_cfg, L=L_eff, reference=ref)
     else:
         glm_cfg_eff = power_cfg
 
@@ -935,7 +949,9 @@ def find_optimal_design(
                 ),
                 "warnings": list(_run_warnings),
                 **_termination_fields(
-                    target_met=final_power + power_cfg.tol_power >= target,
+                    achieved=final_power,
+                    target=target,
+                    tolerance=power_cfg.tol_power,
                     capped=False,
                     it_count=it,
                     max_iter=power_cfg.max_iter,
@@ -1600,7 +1616,9 @@ def find_optimal_design(
             ),
             "warnings": list(_run_warnings),
             **_termination_fields(
-                target_met=final_power + power_cfg.tol_power >= target_power,
+                achieved=final_power,
+                target=target_power,
+                tolerance=power_cfg.tol_power,
                 capped=_capped_max_n < power_cfg.max_n,
                 it_count=it,
                 max_iter=power_cfg.max_iter,
@@ -2096,7 +2114,9 @@ def find_multiresponse_design(
                 "iteration": int(it),
                 "warnings": list(_run_warnings),
                 **_termination_fields(
-                    target_met=combined_final + tol >= target,
+                    achieved=combined_final,
+                    target=target,
+                    tolerance=tol,
                     capped=False,
                     it_count=it,
                     max_iter=max_iter,
@@ -2336,7 +2356,9 @@ def find_multiresponse_design(
                 "iteration": int(it_c),
                 "warnings": list(_run_warnings_c),
                 **_termination_fields(
-                    target_met=combined_final_c + tol >= target,
+                    achieved=combined_final_c,
+                    target=target,
+                    tolerance=tol,
                     capped=_capped_max_n_c < max_n,
                     it_count=it_c,
                     max_iter=max_iter,
@@ -2643,7 +2665,9 @@ def find_multiresponse_design(
         "iteration": int(it),
         "warnings": list(_run_warnings),
         **_termination_fields(
-            target_met=combined_final + tol >= target,
+            achieved=combined_final,
+            target=target,
+            tolerance=tol,
             capped=_capped_max_n_mr < max_n,
             it_count=it,
             max_iter=max_iter,

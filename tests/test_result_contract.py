@@ -175,7 +175,8 @@ class TestBlockedAnalysisAlignment:
         assert np.isclose(rob["nominal_power"],
                           res["report"]["achieved_power"], atol=1e-9)
 
-    def test_glm_baseline_curve_accepts_blocked_matrix(self):
+    @pytest.mark.parametrize("reference", [None, [1., 0.7]])
+    def test_glm_baseline_curve_accepts_blocked_matrix(self, reference):
         import numpy as np
 
         from lattice_doe.analysis import power_curve_by_baseline
@@ -183,16 +184,17 @@ class TestBlockedAnalysisAlignment:
 
         cfg = PowerGLMContrastConfig(
             L=np.array([[0.0, 1.0]]), delta=np.array([0.8]),
-            baseline=0.2, family="binomial",
+            baseline=0.2, family="binomial", reference=reference,
             alpha=0.05, power=0.8, max_n=40,
         )
         res, opts = self._blocked_run(cfg)
         df = power_curve_by_baseline(
             formula="~ 1 + x", factors={"x": (0.0, 1.0)}, cfg=cfg,
             design_df=res["design_df"], design_opts=opts,
-            model_matrix=res["model_matrix"], baseline_points=3,
+            model_matrix=res["model_matrix"], baseline_points=3, baseline_range=(0.1, 0.3),
         )
         assert len(df) == 3 and (df["power"] > 0).all()
+        assert df["power"].iloc[1] == pytest.approx(res["report"]["achieved_power"])
 
     def test_unblocked_analysis_identity_preserved(self):
         """The alignment is a no-op for ordinary matrices: nominal power from

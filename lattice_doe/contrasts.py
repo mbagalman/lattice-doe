@@ -613,6 +613,27 @@ def contrast_from_scenarios(
     >>> L.shape, delta
     ((1, 3), array([0.5]))
     """
+    L, delta, _ = glm_contrast_from_scenarios(
+        formula, factors, scenario_a, scenario_b, sesoi, coding_data=coding_data
+    )
+    return L, delta
+
+
+def glm_contrast_from_scenarios(
+    formula: str,
+    factors: FactorSpec,
+    scenario_a: Scenario,
+    scenario_b: Scenario,
+    sesoi: float,
+    *,
+    coding_data: Optional[pd.DataFrame] = None,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return (L, delta, reference) with the baseline anchored at scenario A.
+
+    Pass all three to PowerGLMContrastConfig by keyword. The positive
+    effect is B minus A on the link scale. Coding requirements are the
+    same as for contrast_from_scenarios, including for stateful transforms.
+    """
     # Resolve discriminated factor-spec dict forms before validation (UX-5).
     factors = normalize_factors(factors, formula)
     _validate_scenario("scenario_a", scenario_a, factors)
@@ -781,7 +802,7 @@ def contrast_from_scenarios(
 
     L = (x_b - x_a).reshape(1, -1)
     delta = np.array([float(sesoi)], dtype=float)
-    return L, delta
+    return L, delta, x_a.copy()
 
 
 def scenario_contrast_for_run(
@@ -859,6 +880,7 @@ def scenario_contrast_for_run(
 
 __all__ = [
     "contrast_from_scenarios",
+    "glm_contrast_from_scenarios",
     "coding_is_data_dependent",
     "scenario_contrast_for_run",
     "ContrastCodingError",

@@ -74,6 +74,7 @@ class ReportModel(BaseModel):
     # Machine-readable search outcome (UX-7)
     status: Optional[str] = None  # "complete" | "partial"
     target_met: Optional[bool] = None
+    tolerance_note: Optional[str] = None
     termination_reason: Optional[str] = None  # target_reached | max_n | max_iter | candidate_cap
     diagnostics: Optional[DiagnosticsModel] = None
     # GLM fields (present when power_cfg.type == "glm_contrast")
@@ -176,6 +177,7 @@ class MultiResponseReportModel(BaseModel):
     # Machine-readable search outcome (UX-7)
     status: Optional[str] = None
     target_met: Optional[bool] = None
+    tolerance_note: Optional[str] = None
     termination_reason: Optional[str] = None
     # Hotelling T² (present when sigma_joint was supplied)
     joint_power: Optional[float] = None

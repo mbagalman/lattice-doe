@@ -1080,6 +1080,26 @@ For a two-group comparison this reduces to the familiar two-proportion sample-si
 
 **How accurate is it?** This is a large-sample (Wald) approximation. In simulation checks it is typically within a point or two of the true power. Check by simulation for small studies, for rates near 0 or 1, and for very large effects (the examples gallery shows how). When a contrast involves several coefficients at once, how the effect is shared among them, and so the rates at in-between design points, is a convention the contrast alone does not determine.
 
+#### Choosing the GLM reference
+
+For example, suppose the control dose is 250 and the alternative is 200. The following comparison assigns a 20% response rate to 250 and a 30% rate to 200.
+
+```python
+import math
+from lattice_doe import PowerGLMContrastConfig
+from lattice_doe.contrasts import glm_contrast_from_scenarios
+
+L, delta, reference = glm_contrast_from_scenarios(
+    "~ dose", {"dose": (200.0, 250.0)}, {"dose": 250.0}, {"dose": 200.0},
+    sesoi=math.log((0.30 / 0.70) / (0.20 / 0.80)),
+)
+cfg = PowerGLMContrastConfig(L=L, delta=delta, baseline=0.20, reference=reference)
+```
+
+The helper returns the contrast B minus A, the effect on the link scale, and the model row for A. Use the same formula, factors and coding as the design. For data-dependent transforms supply the actual coding data via `coding_data`. The reference row uses the same column order as `L`, including the intercept when present. Omit it to keep the automatic reference.
+
+In YAML or REST, use `reference: [1, 250]` and `weights: alternative` in the GLM configuration. In Excel and Sheets, enter `1,250` as text in the reference cell. Multi-response templates use columns Q and R for weights and reference. Leave the reference blank for automatic coding. With `weights="null"`, all runs use the baseline variance regardless of the reference.
+
 **The older calculation.** Before version 0.2 every run was given the weight at `baseline` (`λ = w · δᵀ[L(X'X)⁻¹Lᵀ]⁺δ` with `w = p₀(1 − p₀)` or `μ₀`). That is accurate only for small effects. It asked for too many runs when the effect moved the response toward 50% and too few when it moved away: for a 20% → 30% A/B test it gave 674 visitors and for 30% → 20% it gave 514, where the two-proportion formula gives about 582 for both. Pass `weights="null"` to `PowerGLMContrastConfig` to reproduce old numbers.
 
 ---
@@ -1522,6 +1542,7 @@ All multi-response metadata lives under `result["report"]`:
 | `"compound_criterion"` | `bool` | `True` if any response has a formula override (different model structure per response). |
 | `"elapsed_sec"` | `float` | Wall-clock time for the search. |
 | `"search_strategy"` | `str` | `"bisection"` or `"bisection+verification"`. |
+| `"tolerance_note"` | `str` or `None` | States the shortfall when the target counts as met only because of the tolerance. |
 | `"status"` / `"target_met"` / `"termination_reason"` | `str` / `bool` / `str` | Machine-readable completion status (`"complete"` vs `"partial"`). `"target_met"` is `True` when the achieved power is at least `power − tol_power`, so with the default tolerance of 0.001 a design at 79.9% meets an 80% target. |
 | `"warnings"` | `list[str]` | Non-fatal warnings from the search. |
 
@@ -8827,7 +8848,7 @@ Power for the Wald test of `H₀: Lβ = 0` is evaluated at the alternative `Lβ 
 λ = δ' [L (X'WX)⁻¹ L']⁺ δ,     W = diag(w_1, …, w_n)
 ```
 
-The weights need a full coefficient vector, which `L` and `δ` do not determine on their own. The package uses the minimum-norm shift `β = L⁺δ` and fixes the intercept so that the mean equals `baseline` at the reference point `x_ref`, giving `η_i = g(baseline) + (x_i − x_ref)'L⁺δ`. `x_ref` has each model column at 0, or at the value nearest 0 that the design reaches when 0 lies outside that column's range.
+The weights need a full coefficient vector, which `L` and `δ` do not determine on their own. The package uses the minimum-norm shift `β = L⁺δ` and fixes the intercept so that the mean equals `baseline` at the reference point `x_ref`, giving `η_i = g(baseline) + (x_i − x_ref)'L⁺δ`. Unless explicitly supplied, `x_ref` has each model column at 0, or at the value nearest 0 that the design reaches when 0 lies outside that column's range.
 
 For two groups of sizes `n₀` and `n₁` with rates `p₀` and `p₁` this gives `λ = δ² / [1/(n₀p₀(1−p₀)) + 1/(n₁p₁(1−p₁))]`, the standard Wald result.
 

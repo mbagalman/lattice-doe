@@ -361,35 +361,34 @@ class TestCreateExcelTemplate:
 
 @pytest.mark.skipif(not excel_module._HAS_OPENPYXL, reason="openpyxl not installed")
 class TestExcelRun:
-    def test_r2_run_returns_expected_keys(self):
-        with tempfile.TemporaryDirectory() as td:
-            p = create_excel_template(Path(td) / "test_r2.xlsx", example="r2")
-            result = excel_run(p)
+    @pytest.fixture(scope="class")
+    @staticmethod
+    def r2_workbook(tmp_path_factory):
+        """All four read-only checks use the same real template search."""
+        path = create_excel_template(tmp_path_factory.mktemp("excel") / "test_r2.xlsx", example="r2")
+        return path, excel_run(path)
+
+    def test_r2_run_returns_expected_keys(self, r2_workbook):
+        _, result = r2_workbook
         assert "design_df" in result
         assert "buckets_df" in result
         assert "report" in result
         assert "excel_path" in result
 
-    def test_r2_run_design_df_is_dataframe(self):
-        with tempfile.TemporaryDirectory() as td:
-            p = create_excel_template(Path(td) / "test_r2.xlsx", example="r2")
-            result = excel_run(p)
+    def test_r2_run_design_df_is_dataframe(self, r2_workbook):
+        _, result = r2_workbook
         assert isinstance(result["design_df"], pd.DataFrame)
         assert len(result["design_df"]) > 0
 
-    def test_r2_run_excel_path_is_same_file(self):
-        with tempfile.TemporaryDirectory() as td:
-            p = create_excel_template(Path(td) / "test_r2.xlsx", example="r2")
-            result = excel_run(p)
-        assert Path(result["excel_path"]).resolve() == p.resolve()
+    def test_r2_run_excel_path_is_same_file(self, r2_workbook):
+        path, result = r2_workbook
+        assert Path(result["excel_path"]).resolve() == path.resolve()
 
-    def test_r2_run_writes_output_sheets(self):
+    def test_r2_run_writes_output_sheets(self, r2_workbook):
         """After excel_run, the workbook must contain Results, Design, Buckets sheets."""
         import openpyxl
-        with tempfile.TemporaryDirectory() as td:
-            p = create_excel_template(Path(td) / "test_r2.xlsx", example="r2")
-            excel_run(p)
-            wb = openpyxl.load_workbook(p)
+        path, _ = r2_workbook
+        wb = openpyxl.load_workbook(path)
         for expected in ("Results", "Design", "Buckets"):
             assert expected in wb.sheetnames, f"Missing sheet: {expected}"
 
@@ -860,6 +859,11 @@ class TestExcelGLMSupport:
                 for r in range(1, ws.max_row + 1)
             ]
             assert "baseline" in col_a_values
+            ws.cell(col_a_values.index("reference") + 1, 2, "1,0.5,0")
+            ws.cell(col_a_values.index("weights") + 1, 2, "null")
+            _, _, cfg, _, _ = _read_config_sheet(ws)
+            assert cfg.reference.tolist() == [1., 0.5, 0.]
+            assert cfg.weights == "null"
 
 
 @requires_openpyxl

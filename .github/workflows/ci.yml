@@ -12,14 +12,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # pyproject.toml advertises py310-py314 (TD-10, floor raised in
+        # pyproject.toml advertises py310-py315 (TD-10, floor raised in
         # MT-3): test all of them.
-        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14']
+        python-version: ['3.10', '3.11', '3.12', '3.13', '3.14', '3.15']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -38,6 +38,25 @@ jobs:
         # mistake for the real number. The authoritative coverage comes from
         # the slow-suite workflow, which passes --cov explicitly.
         run: pytest -m "not slow"
+
+  audit:
+    name: Dependency advisories (non-blocking)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: pip
+      - name: Resolve runtime dependencies including PDF support
+        run: |
+          python -m pip install -e ".[all,report-pdf]"
+          python -m pip freeze --exclude-editable > "$RUNNER_TEMP/runtime.txt"
+          python -m pip install pip-audit
+      - name: Report known vulnerabilities
+        run: |
+          python -m pip_audit --no-deps --disable-pip -r "$RUNNER_TEMP/runtime.txt" ||
+            echo "::warning::Dependency audit reported advisories or could not finish. Review the audit log."
 
   gates:
     name: Static gates (ruff + mypy, no-grow baselines)
@@ -60,12 +79,13 @@ jobs:
       # could not. Measured in a local replica of this exact pinned
       # environment, which reproduced the previous 204 at 3.9 before the
       # change (so the 195 is like-for-like, not an environment artifact).
-      MYPY_BASELINE: 195
+      # Re-measured on Python 3.14 with mypy 2.5.0 for 0.2.1.
+      MYPY_BASELINE: 188
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python 3.14
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           # Matches the environment the baselines were measured on.
           python-version: '3.14'
@@ -89,7 +109,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[cli]"
-          pip install ruff==0.15.12 mypy==1.20.2 black==26.5.1 pandas-stubs==3.0.3.260530 numpy==2.4.2 pandas==2.3.3 fastapi==0.135.1 pydantic==2.12.5 httpx==0.28.1 anyio==4.12.1
+          pip install ruff==0.17.8 mypy==2.5.0 black==26.12.0 pandas-stubs==3.0.3.260530 numpy==2.4.2 pandas==2.3.3 fastapi==0.135.1 pydantic==2.12.5 httpx==0.28.1 anyio==4.12.1
 
       - name: black format gate
         # The package went fully black-clean in TD-11; keep it that way.
@@ -146,10 +166,10 @@ jobs:
     name: Build wheel + smoke-install
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.11'
 

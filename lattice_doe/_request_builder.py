@@ -175,10 +175,15 @@ def build_power_cfg(
         family = str(d.get("family", "binomial"))
         link = d.get("link") or None
         try:
+            reference = d.get("reference")
+            if isinstance(reference, str):
+                # Spreadsheet cells store model rows as comma-separated numbers.
+                reference = [float(x) for x in reference.split(",")] if reference.strip() else None
             return PowerGLMContrastConfig(
                 L=L,
                 delta=delta,
                 baseline=float(baseline),
+                reference=None if reference is None else np.asarray(reference, dtype=float),
                 family=family,
                 link=link,
                 alpha=alpha,

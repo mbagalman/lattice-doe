@@ -129,6 +129,9 @@ class PowerGLMContrastModel(StrictRequestModel):
         ...,
         description="Baseline response value: event probability p₀ ∈ (0,1) for binomial; expected count μ₀ > 0 for Poisson.",
     )
+    reference: Optional[List[float]] = Field(
+        None, description="Model row at the baseline mean, in L column order."
+    )
     weights: Literal["alternative", "null"] = Field(
         "alternative",
         description="Where the variance function is evaluated for power: at each run's expected response under the alternative (default) or at the baseline for every run.",

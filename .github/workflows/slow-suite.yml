@@ -14,16 +14,16 @@ on:
 
 jobs:
   slow:
-    name: Full suite incl. slow (Python 3.11)
+    name: Full suite incl. slow (Python 3.14)
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v7
         with:
-          python-version: '3.11'
+          python-version: '3.14'
           cache: pip
 
       - name: Install package + extras + test deps
@@ -41,7 +41,7 @@ jobs:
           pip install -e ".[all]"
           pip install pytest pytest-cov pytest-anyio
           # Executes the examples gallery notebooks (tests/test_examples_gallery.py).
-          pip install nbclient ipykernel
+          pip install nbclient ipykernel httpx2
 
       - name: Run FULL test suite (fast + slow)
         # --cov passed explicitly: coverage is no longer in pytest addopts

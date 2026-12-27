@@ -1511,6 +1511,28 @@ class TestGLMAlternativeWeights:
         null = glm_contrast_power(self._ab_cfg(p0, p1, weights="null"), self._two_group(n, n))
         assert abs(null.power - simulated) > 0.04
 
+    def test_named_reference_at_high_dose_matches_simulation(self):
+        from lattice_doe.contrasts import glm_contrast_from_scenarios
+        from lattice_doe.config import glm_row_weights
+
+        L, delta, ref = glm_contrast_from_scenarios(
+            "~ dose", {"dose": (200., 250.)}, {"dose": 250.}, {"dose": 200.},
+            sesoi=float(np.log(0.3 / 0.7) - np.log(0.2 / 0.8)),
+        )
+        cfg = PowerGLMContrastConfig(L=L, delta=delta, baseline=0.2, reference=ref)
+        X = np.array([[1., 250.], [1., 200.]])
+        np.testing.assert_allclose(glm_row_weights(cfg, X), [0.16, 0.21])
+        planned = glm_contrast_power(cfg, np.repeat(X, 300, axis=0), jitter=0.).power
+        rng = np.random.default_rng(35)
+        a, b = rng.binomial(300, [[0.2], [0.3]], (2, 20000)) / 300
+        z = np.log(b * (1 - a) / (a * (1 - b))) / np.sqrt(
+            1 / (300 * a * (1 - a)) + 1 / (300 * b * (1 - b))
+        )
+        assert planned == pytest.approx(np.mean(z * z > 3.841459), abs=0.02)
+        for bad in ([1], [1, np.inf], [[1, 250]]):
+            with pytest.raises(ValueError, match="reference"):
+                PowerGLMContrastConfig(L=L, delta=delta, baseline=0.2, reference=bad)
+
     def test_reference_point_is_zero_clipped_into_the_design_range(self):
         from lattice_doe.config import glm_row_weights
 

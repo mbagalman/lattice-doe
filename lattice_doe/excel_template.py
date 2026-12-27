@@ -400,6 +400,8 @@ def _read_config_sheet(
                     L=L.tolist() if L is not None else None,
                     delta=delta.tolist() if delta is not None else None,
                     baseline=glm_baseline,
+                    weights=settings.get("weights", "").strip() or "alternative",
+                    reference=settings.get("reference", ""),
                     family=glm_family,
                     link=glm_link,
                     alpha=alpha,
@@ -429,7 +431,7 @@ def _read_config_sheet(
 
     if idx_responses is not None:
         # Column order: name|power_mode|sigma|alpha|power|weight|L_row|delta|r2_target|
-        #               formula|lambda_mode|max_n|max_iter|tol_power
+        #               formula|lambda_mode|max_n|max_iter|tol_power|family|baseline|weights|reference
         # Special key rows (interleaved): power_combination, sigma_joint
         responses_data_start = idx_responses + 2
         specs: List[ResponseSpec] = []
@@ -548,6 +550,8 @@ def _read_config_sheet(
                         L=[L_vals],
                         delta=d_vals,
                         baseline=r_glm_baseline,
+                        weights=_rcell(16).strip() or "alternative",
+                        reference=_rcell(17).strip(),
                         family=r_glm_family or "binomial",
                         alpha=r_alpha,
                         power=r_power_v,
@@ -890,6 +894,10 @@ def create_excel_template(
             r += 1
             _key_cell(ws, r, "link", "")
             r += 1  # blank = canonical
+            _key_cell(ws, r, "weights", "alternative")
+            r += 1
+            _key_cell(ws, r, "reference", "")
+            r += 1
             _key_cell(ws, r, "baseline", _glm_baseline)
             r += 1
         else:
@@ -989,7 +997,7 @@ def create_excel_template(
     # ------------------------------------------------------------------ #
     # [RESPONSES] — only for multiresponse example
     # Column order: name|power_mode|sigma|alpha|power|weight|L_row|delta|
-    #               r2_target|formula|lambda_mode|max_n|max_iter|tol_power
+    #               r2_target|formula|lambda_mode|max_n|max_iter|tol_power|family|baseline|weights|reference
     # ------------------------------------------------------------------ #
     if example == "multiresponse":
         r += 1  # blank separator
@@ -1014,6 +1022,10 @@ def create_excel_template(
                 "max_n",
                 "max_iter",
                 "tol_power",
+                "family",
+                "baseline",
+                "weights",
+                "reference",
             ],
         )
         r += 1

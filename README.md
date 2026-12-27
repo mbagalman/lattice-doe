@@ -458,7 +458,9 @@ Tests H₀: Lβ = 0 using a Wald chi-square statistic for binomial (logistic) or
 
 Each run is weighted by how informative it is at its own expected response under the alternative: `μ(1 − μ)` for binomial, `μ` for Poisson. For a two-group comparison this reproduces the usual two-proportion sample-size formula. The design search itself is the same as for a linear model; only the power calculation differs.
 
-`baseline` is the expected response at the **reference point**: the first level of each categorical factor, and for each continuous factor the value 0, or the bound nearest 0 if its range excludes 0. In an A/B test that is the control rate; in a dose-response study starting at 0 mg it is the placebo rate.
+`baseline` is the expected response at the **reference point**. By default, for ordinary treatment coding this is the first level of each categorical factor, and for each continuous factor the value 0, or the bound nearest 0 if its range excludes 0. In an A/B test that is the control rate; in a dose-response study starting at 0 mg it is the placebo rate.
+
+To place the baseline at a specific scenario, use [the scenario helper](docs/user-guide.md#choosing-the-glm-reference) and pass its model row as `reference`. This changes the power calculation when the automatic reference differs from your control.
 
 > **Accuracy.** This is a large-sample approximation, typically within a point or two of simulated power. Check by simulation for small studies, rates near 0 or 1, or very large effects ([example notebook](https://github.com/mbagalman/lattice-doe/blob/master/examples/03_dose_response_glm.ipynb)). Before version 0.2 every run was given the weight at `baseline`, which is accurate only for small effects; pass `weights="null"` to reproduce those numbers.
 
@@ -524,6 +526,7 @@ lattice --template glm-poisson  > glm_config.yml
 |---|---|---|---|
 | `L` | array (q×p) | — | Contrast matrix; must match model matrix column count |
 | `delta` | array (q,) | — | Effect sizes on the linear-predictor scale (log-odds for binomial, log-rate for Poisson) |
+| `reference` | model row | automatic | Optional baseline row in the same column order as `L` |
 | `baseline` | float | — | Mean on the response scale at the reference point (first level of each categorical factor; continuous factors at 0, or the bound nearest 0): probability ∈ (0, 1) for binomial; expected count > 0 for Poisson |
 | `family` | `"binomial"` \| `"poisson"` | `"binomial"` | Response distribution family |
 | `link` | `"logit"` \| `"log"` \| `None` | `None` | Link function; `None` selects the canonical link for the family |
@@ -536,7 +539,7 @@ lattice --template glm-poisson  > glm_config.yml
 
 **A note on `tol_power`, for all three power configs:**
 
-> **"Target met" allows a small tolerance.** The search returns the smallest design whose power is at least `power - tol_power`. With the default `tol_power=1e-3`, a design at 79.9% power counts as meeting an 80% target: `report["target_met"]` is `True` and no warning is raised, even though `report["achieved_power"]` reads 0.799. The cost of closing the gap is usually one or two runs. If you need `achieved_power >= power` strictly, set a tiny tolerance, for example `PowerContrastConfig(..., tol_power=1e-9)`.
+> **"Target met" allows a small tolerance.** The search returns the smallest design whose power is at least `power - tol_power`. With the default `tol_power=1e-3`, a design at 79.9% power counts as meeting an 80% target: `report["target_met"]` is `True` and `report["tolerance_note"]` states the shortfall. The note is `None` otherwise. The cost of closing the gap is usually one or two runs. If you need `achieved_power >= power` strictly, set a tiny tolerance, for example `PowerContrastConfig(..., tol_power=1e-9)`.
 
 ### `DesignOptions`
 

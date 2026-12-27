@@ -285,6 +285,12 @@
     <span class="config-key">Baseline</span>
     <span class="config-val">{{ config.glm_baseline }}</span>
 
+    <span class="config-key">Fisher weights</span>
+    <span class="config-val">{{ config.glm_weights }}</span>
+
+    <span class="config-key">Baseline model row</span>
+    <span class="config-val">{{ config.glm_reference }}</span>
+
     {% if config.L_shape %}
     <span class="config-key">Contrast L</span>
     <span class="config-val">{{ config.L_shape }} matrix</span>
@@ -326,6 +332,7 @@
     <div class="metric-box">
       <div class="metric-label">Achieved power</div>
       <div class="metric-value {{ metrics.power_class }}">{{ metrics.achieved_power }}</div>
+      {% if metrics.tolerance_note %}<p>{{ metrics.tolerance_note }}</p>{% endif %}
     </div>
     <div class="metric-box">
       <div class="metric-label">Target power</div>

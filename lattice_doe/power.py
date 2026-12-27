@@ -740,6 +740,7 @@ def global_r2_power_sp(
     lambda_mode: Literal["n", "n_minus_p"] = "n",
     jitter: float = 1e-8,
     htc_factor_cols: Optional[List[int]] = None,
+    warn_approximation: bool = True,
 ) -> GlobalPowerResult:
     """Power for the global R² F-test in a split-plot design.
 
@@ -873,15 +874,16 @@ def global_r2_power_sp(
         m_sizes = Z.sum(axis=0)
         eff_n = float((1.0 + eta) * np.sum(m_sizes / (1.0 + eta * m_sizes)))
     else:
-        warnings.warn(
-            "global_r2_power_sp approximates the split-plot noncentrality with a "
-            "blended effective sample size tr((η ZZ' + I)⁻¹), which assumes the R² "
-            "signal is spread proportionally across whole-plot and sub-plot strata. "
-            "If the signal comes mainly from whole-plot (HTC) factors the power "
-            "estimate can be optimistic; validate by simulation.",
-            UserWarning,
-            stacklevel=2,
-        )
+        if warn_approximation:
+            warnings.warn(
+                "global_r2_power_sp approximates the split-plot noncentrality with a "
+                "blended effective sample size tr((η ZZ' + I)⁻¹), which assumes the R² "
+                "signal is spread proportionally across whole-plot and sub-plot strata. "
+                "If the signal comes mainly from whole-plot (HTC) factors the power "
+                "estimate can be optimistic; validate by simulation.",
+                UserWarning,
+                stacklevel=2,
+            )
         # Sub-plot stratum df, consistent with split_plot_df_denom (SR-11).
         df_denom = n - n_wp - (rank_X - rank_X_wp)
         if df_denom <= 0:

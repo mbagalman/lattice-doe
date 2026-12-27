@@ -10,10 +10,10 @@ good pull request looks like here.
 git clone https://github.com/mbagalman/lattice-doe.git
 cd lattice-doe
 pip install -e ".[all]"            # or pick extras: [cli], [server], [report], [viz], ...
-pip install pytest pytest-cov pytest-anyio
+pip install pytest pytest-cov pytest-anyio "httpx2; python_version >= '3.11'"
 ```
 
-Python 3.10–3.14 are supported and tested in CI. The core package needs only
+Python 3.10–3.15 are supported and tested in CI. The core package needs only
 numpy/scipy/pandas/patsy; everything else is an optional extra guarded with
 `try/except ImportError`, and the test suite must pass **without** any extras
 installed (soft-dependency tests skip cleanly).
@@ -51,11 +51,11 @@ All of these run in CI on every push/PR and must hold:
 | black | `black --check --line-length 100 lattice_doe/` | clean (the package is fully formatted) |
 | ruff | `ruff check lattice_doe/ tests/` | zero findings |
 | mypy | `mypy lattice_doe/` | no-grow baseline (see below) |
-| tests | `pytest -m "not slow"` | green on Python 3.10–3.14 |
+| tests | `pytest -m "not slow"` | green on Python 3.10–3.15 |
 
 The ruff rule set is pinned in `[tool.ruff.lint] select` (pyproject.toml) rather
 than left to ruff's defaults, because those defaults move: ruff 0.16 widened
-them enough that an untouched tree measures 0 findings on the pinned 0.15.12
+them enough that an untouched tree measures 0 findings on the former pin 0.15.12
 and ~1,400 on 0.16.4. If you bump ruff, the gate should stay at 0 — if it
 doesn't, the new findings are a rule-set change, not your code. Enabling any
 further rule family (UP, I, C4, SIM, …) is a deliberate opt-in: each is a

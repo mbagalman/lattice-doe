@@ -853,7 +853,8 @@ class PowerGLMContrastConfig:
 
     The expected responses μᵢ come from the smallest coefficient change that
     produces the stated effect (``β = L⁺ δ``), anchored so that the mean equals
-    ``baseline`` at the **reference point**: every model column at 0, or at
+    ``baseline`` at the **reference point**. Unless supplied explicitly, this
+    places every model column at 0, or at
     the value nearest 0 that the design reaches when 0 is outside a column's
     range.  In practice that is the first level of each categorical factor
     and, for a continuous factor, 0 if its range includes 0 and otherwise the
@@ -911,6 +912,10 @@ class PowerGLMContrastConfig:
         Significance level for the Wald chi-square test.
     power : float, default 0.80
         Desired statistical power.
+    reference : array-like, optional
+        Model row where the mean equals baseline. Use
+        glm_contrast_from_scenarios in lattice_doe.contrasts for scenario A.
+        Omit to retain the automatic column-wise reference.
     weights : {'alternative', 'null'}, default 'alternative'
         Where the variance function is evaluated for the power calculation:
         at each run's expected response under the alternative (default), or
@@ -944,6 +949,7 @@ class PowerGLMContrastConfig:
     max_iter: int = 200
     max_n: int = 2000
     weights: Literal["alternative", "null"] = "alternative"
+    reference: Optional[np.ndarray] = None
 
     def __post_init__(self) -> None:
         # --- Type and shape normalisation ---
@@ -961,6 +967,13 @@ class PowerGLMContrastConfig:
             raise ValueError(
                 f"L has {self.L.shape[0]} rows but delta has {len(self.delta)} elements"
             )
+
+        if self.reference is not None:
+            self.reference = np.asarray(self.reference, dtype=float)
+            if self.reference.shape != (self.L.shape[1],) or not np.isfinite(self.reference).all():
+                raise ValueError(
+                    "reference must be a finite model row with one value per L column."
+                )
 
         # --- Family and link validation ---
         if self.family not in ("binomial", "poisson"):
@@ -1091,7 +1104,7 @@ def glm_row_weights(cfg: "PowerGLMContrastConfig", X: np.ndarray) -> np.ndarray:
 
     The alternative is the minimum-norm coefficient shift that produces the
     contrast effect, ``β = L⁺ δ``, anchored so the mean equals
-    ``cfg.baseline`` at the reference point: each model column at 0, or at
+    ``cfg.baseline`` at the supplied reference row or, by default, each model column at 0, or at
     the value nearest 0 within that column's range over the rows of *X*.
     Returns ``wᵢ = μᵢ(1 − μᵢ)`` (binomial) or ``wᵢ = μᵢ`` (Poisson).
 
@@ -1104,7 +1117,9 @@ def glm_row_weights(cfg: "PowerGLMContrastConfig", X: np.ndarray) -> np.ndarray:
     L = np.atleast_2d(np.asarray(cfg.L, dtype=float))
     delta = np.asarray(cfg.delta, dtype=float).reshape(-1)
     beta_shift = np.linalg.pinv(L) @ delta
-    x_ref = np.clip(0.0, X.min(axis=0), X.max(axis=0))
+    x_ref = (
+        cfg.reference if cfg.reference is not None else np.clip(0.0, X.min(axis=0), X.max(axis=0))
+    )
     shift = (X - x_ref) @ beta_shift
     if cfg.family == "binomial":
         eta = np.log(cfg.baseline / (1.0 - cfg.baseline)) + shift

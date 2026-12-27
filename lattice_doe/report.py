@@ -141,6 +141,10 @@ def _build_config_ctx(formula: str, factors: dict, power_cfg: Any) -> dict:
         ctx["glm_family"] = power_cfg.family
         ctx["glm_link"] = power_cfg.link or "canonical"
         ctx["glm_baseline"] = power_cfg.baseline
+        ctx["glm_weights"] = power_cfg.weights
+        ctx["glm_reference"] = (
+            power_cfg.reference.tolist() if power_cfg.reference is not None else "automatic"
+        )
         L = np.atleast_2d(power_cfg.L)
         ctx["L_shape"] = f"{L.shape[0]} \u00d7 {L.shape[1]}"
         delta = np.atleast_1d(power_cfg.delta)
@@ -186,7 +190,8 @@ def _build_metrics_ctx(report: dict) -> dict:
         "achieved_power": f"{achieved * 100:.1f} %",
         "target_power": f"{target * 100:.1f} %",
         "power_class": power_class,
-        "power_ok": diff >= 0,
+        "power_ok": report.get("target_met", diff >= 0),
+        "tolerance_note": report.get("tolerance_note"),
         "noncentrality_lambda": lam_str,
         "df_num": report.get("df_num", "—"),
         "df_denom": report.get("df_denom", "—"),

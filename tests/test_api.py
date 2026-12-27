@@ -621,12 +621,14 @@ class TestRunMetadata:
     """Verify that find_optimal_design enriches report with run metadata."""
 
     @pytest.fixture(scope="class")
-    def result_contrast(self):
+    @staticmethod
+    def result_contrast():
         """One small contrast-mode run shared across all tests in this class."""
         return find_optimal_design(FORMULA, FACTORS, _contrast_cfg(), design_opts=FAST_OPTS)
 
     @pytest.fixture(scope="class")
-    def result_r2(self):
+    @staticmethod
+    def result_r2():
         """One small R²-mode run shared across all tests in this class."""
         return find_optimal_design(FORMULA, FACTORS, _r2_cfg(), design_opts=FAST_OPTS)
 
@@ -695,7 +697,8 @@ class TestCompareCriteria:
     """Verify that compare_criteria runs all criteria and returns well-formed output."""
 
     @pytest.fixture(scope="class")
-    def comparison(self):
+    @staticmethod
+    def comparison():
         """One full compare_criteria run shared across all tests in this class."""
         return compare_criteria(
             formula=FORMULA,
@@ -4741,6 +4744,9 @@ class TestPowerToleranceSemantics:
         assert loose["n"] < strict["n"]
         assert 0.75 <= loose["achieved_power"] < 0.80
         assert loose["target_met"] is True
+        assert strict["tolerance_note"] is None
+        assert "within tolerance" in loose["tolerance_note"]
+        assert f"{0.8 - loose['achieved_power']:.4g}" in loose["tolerance_note"]
 
 
 class TestTargetMissedWarning:

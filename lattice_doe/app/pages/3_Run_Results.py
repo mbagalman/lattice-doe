@@ -441,6 +441,8 @@ st.subheader("Results")
 
 m1, m2, m3, m4, m5, m6 = st.columns(6)
 m1.metric("Sample size n", report["n"])
+if report.get("tolerance_note"):
+    st.info(report["tolerance_note"])
 m2.metric("Achieved power", f"{report['achieved_power']:.1%}")
 m3.metric("Target power", f"{report['target_power']:.1%}")
 m4.metric("Elapsed", f"{report['elapsed_sec']:.1f} s")

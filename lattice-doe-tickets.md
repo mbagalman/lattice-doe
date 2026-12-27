@@ -1,5 +1,21 @@
 # Lattice DOE — Consolidated Ticket Backlog
 
+## Current triage (2026-12-27)
+
+This file is the ticket register. [ENHANCEMENTS.md](docs/planning/ENHANCEMENTS.md)
+records the supporting reviews. Earlier release targets are historical planning
+estimates. Unmarked proposals remain uncommitted.
+
+| Group | Tickets and disposition |
+|---|---|
+| 0.2.1 | 003C, 040, 043, 044 and the search warning from PR #24. 045 verified separately. |
+| Next design work | 014 user candidates, 016 resampling, 017 adequacy, 015 model explanations, 041 split-plot curves |
+| Validation and docs | 006B–D regression and reference fixtures, 023 simulation, 011A hosted API documentation |
+| Deferred | 042 weighted GLM search covers the outstanding search work in 025 and GL-10/11. |
+| Previously unnumbered | 046–058 cover engineering, statistical and adoption ideas. 059–062 cover ongoing maintenance and decisions. |
+
+## Historical review and release plan
+
 Synthesized from four AI reviews (ChatGPT, Grok, Venice, Gemini), two
 meta-reviews of the synthesis itself (Grok meta-review, ChatGPT meta-review),
 plus a direct look at the GitHub repo. This is the working ticket document;
@@ -421,6 +437,7 @@ that future tickets depend on.
 - **Risk level:** Medium (intentional break)
 
 ### TICKET-003B: Full CI matrix — lint, type, coverage
+- **Status:** Partly done. Matrix and static gates are active. Coverage runs weekly. The badge and public API threshold remain proposals.
 - **Priority:** P0b
 - **Release target:** v0.1.1
 - **Depends on:** TICKET-003A
@@ -443,6 +460,7 @@ that future tickets depend on.
 - **Risk level:** Low
 
 ### TICKET-003C: Dependency security scanning
+- **Status:** Implemented for 0.2.1. Alerts enabled on GitHub. CI audits pull requests. Dependabot checks pip and Actions weekly.
 - **Priority:** P0b
 - **Release target:** v0.1.1
 - **Depends on:** TICKET-003A
@@ -461,6 +479,7 @@ that future tickets depend on.
 - **Risk level:** Very low
 
 ### TICKET-003D: Release automation
+- **Status:** Done with revised trigger. Publishing a GitHub release runs Trusted Publishing via publish.yml.
 - **Priority:** P0b
 - **Release target:** v0.1.1
 - **Depends on:** TICKET-003A, TICKET-022
@@ -752,6 +771,7 @@ that future tickets depend on.
 - **Risk level:** Very low
 
 ### TICKET-013: Project hygiene — CHANGELOG, CONTRIBUTING
+- **Status:** Done. Both files and the GitHub contribution templates are present.
 - **Priority:** P0b
 - **Release target:** v0.1.1
 - **Depends on:** none
@@ -1224,7 +1244,7 @@ It also re-flagged the tolerance point that TICKET-043 covers.
 The tickets below are what that work left open. Lighter P1+ format.
 
 ### TICKET-040: Let the user name the GLM reference point
-- **Status:** Open. Ledger ID RL-7.
+- **Status:** Implemented for 0.2.1 using `glm_contrast_from_scenarios` and `reference`. Ledger ID RL-7.
 - **Priority:** P2
 - **Release target:** v0.2.x
 - **Depends on:** None.
@@ -1285,7 +1305,7 @@ The tickets below are what that work left open. Lighter P1+ format.
     unweighted one at the same power.
 
 ### TICKET-043: Make "within tolerance" visible in the report
-- **Status:** Open. Ledger ID RL-10.
+- **Status:** Implemented for 0.2.1. Default unchanged, see 062. Ledger ID RL-10.
 - **Priority:** P3
 - **Release target:** v0.2.x
 - **Why:** A design whose power is up to `tol_power` (0.001) below the target reports
@@ -1300,7 +1320,7 @@ The tickets below are what that work left open. Lighter P1+ format.
   - The shortfall is stated wherever "target met" is shown.
 
 ### TICKET-044: One warning per call for R² sweeps on split-plot designs
-- **Status:** Open. Ledger ID RL-11.
+- **Status:** Implemented for 0.2.1 including the optional eta sweep. Ledger ID RL-11.
 - **Priority:** P3
 - **Release target:** v0.2.x
 - **Why:** Since 0.1.3, `power_sensitivity` in R² mode on a split-plot design emits the
@@ -1310,7 +1330,7 @@ The tickets below are what that work left open. Lighter P1+ format.
   - One warning per public call.
 
 ### TICKET-045: Confirm the slow suite on 0.2.0
-- **Status:** Open. Ledger ID RL-12.
+- **Status:** Verified. [Full suite on 5a0594f](https://github.com/mbagalman/lattice-doe/actions/runs/50824595034) passed 1,917 tests on 2026-12-21. Ledger ID RL-12.
 - **Priority:** P3
 - **Why:** The last green slow-suite run (47721041263) was on `master` before PRs #20 and
   #21. Per-PR CI runs the fast suite only. Four fast tests had asserted the old
@@ -1321,6 +1341,78 @@ The tickets below are what that work left open. Lighter P1+ format.
   - A green slow-suite run on a commit at or after v0.2.0.
 
 ---
+
+## Additional tickets from the roadmap review
+
+These proposals are uncommitted. Each entry describes the work and how to verify it.
+
+### TICKET-046 — Share Excel and Sheets parsing (TD-5)
+
+**P2 · Unscheduled.** Extract common settings, response and result conversion. Run both adapters against identical fixtures, covering malformed input, GLM options and round trips. Preserve connector-specific errors.
+
+### TICKET-047 — Split orchestration modules (TD-6)
+
+**P3 · Unscheduled.** Separate single and multi-response search, curves and sensitivity. Preserve public imports and verify seeded design and report parity before moving each module.
+
+### TICKET-048 — Durable asynchronous jobs (UX-8)
+
+**P2 · Unscheduled.** Define retention and access rules for a shared job store. Verify that a second worker can read a job and that restart, failure and expiration produce documented states.
+
+### TICKET-049 — Optimizer progress during long starts (UX-9)
+
+**P3 · Unscheduled.** Emit bounded progress updates inside serial starts and document parallel behavior. Verify ordered callbacks, cancellation and identical seeded results without callbacks.
+
+### TICKET-050 — Split-plot denominator degrees of freedom (SR-3)
+
+**Research · Unscheduled.** Evaluate Satterthwaite and Kenward–Roger methods against balanced and unbalanced reference fits. Document required variance estimates and simulation coverage before exposing an option.
+
+### TICKET-051 — Correlated multi-response extensions (SR-4)
+
+**Research · Unscheduled.** Derive joint power for GLM and split-plot responses separately. Compare to simulation and the independent limit. Keep unsupported combinations guarded until validated.
+
+### TICKET-052 — Catalog of standard designs
+
+**Idea · Unscheduled.** Provide reproducible factorial, Box–Behnken and central composite examples. Verify run counts, factor coding and model rank against published references.
+
+### TICKET-053 — Minitab and SAS export
+
+**Idea · Unscheduled.** Extend 021 with import examples that preserve factor types, level order, blocks and run order. Round-trip a mixed-factor fixture in each supported format.
+
+### TICKET-054 — GPU multi-start feasibility
+
+**Research · Unscheduled.** After 012, benchmark a GPU prototype against the same CPU workloads, including transfer time. Record numerical parity and the break-even workload before adding a dependency.
+
+### TICKET-055 — Sensitivity to a misspecified model
+
+**Research · Unscheduled.** Evaluate a fixed design against alternative formulas. Report non-estimable terms and compare predicted loss to simulation. Coordinate with 033.
+
+### TICKET-056 — Commercial DOE benchmarks
+
+**Research · Unscheduled.** Extend 038 to JMP, Design-Expert and SAS where licensed access is available. Publish reproducible inputs, versions and comparable efficiency and run-count metrics.
+
+### TICKET-057 — Hosted Streamlit example
+
+**Idea · Unscheduled.** Prepare a bounded sample workload with no credentials or retained uploads. Document hosting limits, verify a clean session and link the demo after deployment approval.
+
+### TICKET-058 — Methods note
+
+**Idea · Unscheduled.** Describe minimum-n search, verification limits and criterion optimization. Include reproducible examples, limitations and simulation evidence from 023. Review before submission.
+
+### TICKET-059 — Python 3.10 retirement
+
+**Maintenance · Unscheduled.** Announce the support change before raising the floor. Update package metadata, CI, linters, containers and docs together. Verify the oldest remaining Python and the latest supported version.
+
+### TICKET-060 — Track Pillow advisory GHSA-rr9w-vmjp-9cg9
+
+**Maintenance · Unscheduled.** Monitor the [advisory](https://github.com/advisories/GHSA-rr9w-vmjp-9cg9). No direct ImageMath usage was found. When a fix ships, test reporting and visualization, rerun the dependency audit and document any necessary minimum.
+
+### TICKET-061 — Reduce outstanding mypy findings
+
+**Maintenance · Unscheduled.** Fix one module at a time in the pinned environment. Ratchet the CI threshold after each reduction and preserve runtime coverage. Avoid blanket exclusions.
+
+### TICKET-062 — Review the power tolerance default
+
+**Decision · Unscheduled.** Compare run counts for the existing 0.001 tolerance and a strict threshold across representative models. Document the choice and migration impact before changing any default.
 
 ## Recommendations not adopted (or where I'd diverge from the source review)
 

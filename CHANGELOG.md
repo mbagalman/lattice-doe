@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-27
+
+### Added
+
+- `glm_contrast_from_scenarios` in `lattice_doe.contrasts` returns a contrast,
+  effect and baseline reference row. Pass `reference` to `PowerGLMContrastConfig`
+  to anchor the expected response at scenario A. Existing defaults are unchanged.
+- Reports include `tolerance_note` when the search accepts a small shortfall.
+  The CLI, HTML and PDF reports, Streamlit results and notebook widget display it.
+
+### Fixed
+
+- Split-plot R² sensitivity sweeps issue the approximation warning once per call.
+- YAML forwards GLM weights. Excel and Sheets support both weights and reference.
+
+### Maintenance
+
+- Test Python 3.15 and run the weekly suite on 3.14. Update GitHub Actions,
+  static checks, test fixtures and the setuptools minimum. Add dependency
+  auditing and weekly Dependabot checks.
+
 ### Changed
 
 - The warning for a search that ends below the target power now says which
@@ -196,6 +217,7 @@ Initial public release of `lattice-doe`.
 - CLI output is forced to UTF-8 on Windows so `lattice --help` and design
   summaries render instead of raising `UnicodeEncodeError` on legacy consoles.
 
+[0.2.1]: https://github.com/mbagalman/lattice-doe/releases/tag/v0.2.1
 [0.2.0]: https://github.com/mbagalman/lattice-doe/releases/tag/v0.2.0
 [0.1.3]: https://github.com/mbagalman/lattice-doe/releases/tag/v0.1.3
 [0.1.2]: https://github.com/mbagalman/lattice-doe/releases/tag/v0.1.2
