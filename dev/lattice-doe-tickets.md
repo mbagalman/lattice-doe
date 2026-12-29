@@ -2,7 +2,7 @@
 
 ## Current triage (2026-12-27)
 
-This file is the ticket register. [ENHANCEMENTS.md](docs/planning/ENHANCEMENTS.md)
+This file is the ticket register. [ENHANCEMENTS.md](ENHANCEMENTS.md)
 records the supporting reviews. Earlier release targets are historical planning
 estimates. Unmarked proposals remain uncommitted.
 
@@ -1224,7 +1224,7 @@ pull time.
 
 State as of 2026-12-06: v0.1.0, 0.1.1, 0.1.2, 0.1.3 and 0.2.0 are on PyPI, all published
 through `publish.yml` (Trusted Publishing). The fixes shipped in those releases are recorded
-finding by finding in `docs/planning/ENHANCEMENTS.md`, section "Post-release fixes and
+finding by finding in `dev/ENHANCEMENTS.md`, section "Post-release fixes and
 follow-ups (2026-12-06)" (IDs RL-1 to RL-6), and in `CHANGELOG.md`. In short:
 
 - 0.1.1: examples gallery (TICKET-011B) and two bugs it surfaced (NaN power / inflated MDE;
@@ -1289,7 +1289,7 @@ The tickets below are what that work left open. Lighter P1+ format.
 
 ### TICKET-042: Weighted design search for GLM
 - **Status:** Open (deferred). Ledger ID RL-9; original tickets GL-10 and GL-11 in
-  `docs/planning/glm-support-ticket-pack.md`. Supersedes the "per-point Fisher weights" task
+  `dev/glm-support-ticket-pack.md`. Supersedes the "per-point Fisher weights" task
   of TICKET-025, whose power half shipped in 0.2.0.
 - **Priority:** P3
 - **Release target:** v0.3

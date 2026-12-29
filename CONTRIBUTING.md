@@ -88,7 +88,7 @@ the `gates` job of `.github/workflows/ci.yml` and compares against
   3.10, so they are fine now; the codebase simply hasn't been converted, and
   ruff's UP007/UP045 stay unadopted to keep that diff out of unrelated PRs.)
 - Comments referencing ticket IDs (`SR-28`, `UX-57`, `TD-9`, …) are
-  deliberate provenance pointing into `docs/planning/ENHANCEMENTS.md` —
+  deliberate provenance pointing into `dev/ENHANCEMENTS.md` —
   keep them; they have repeatedly been what made later bugs diagnosable.
 - New call sites of the design builder pass `factors=` and never derive
   categorical columns locally (see the TD-9 note in `ENHANCEMENTS.md`).
@@ -111,7 +111,7 @@ the `gates` job of `.github/workflows/ci.yml` and compares against
 - Keep commits focused; explain **why** in the message body, not just what.
 - Run the fast suite and the three gates locally before opening the PR.
 - If your change closes a ledgered finding, update its row in
-  `docs/planning/ENHANCEMENTS.md` with the evidence.
+  `dev/ENHANCEMENTS.md` with the evidence.
 - CI must be fully green — all four Python versions, gates, and the wheel
   smoke-install.
 
@@ -123,5 +123,5 @@ the `gates` job of `.github/workflows/ci.yml` and compares against
 | `lattice_doe/api_server/` | FastAPI REST server (`[server]` extra) |
 | `lattice_doe/app/` | Streamlit UI (`[app]` extra; excluded from mypy by design) |
 | `tests/` | the suite (~1,880 tests incl. slow) |
-| `docs/` | quickstart, recipes, full user guide |
-| `docs/planning/ENHANCEMENTS.md` | the ledger: roadmap, tickets, every review finding with its evidence trail |
+| `docs/` | user documentation: quickstart, recipes, full user guide |
+| `dev/` | internal maintainer notes: roadmap (`ENHANCEMENTS.md`), ticket register (`lattice-doe-tickets.md`), review memos |

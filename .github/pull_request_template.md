@@ -1,7 +1,7 @@
 ## Summary
 
 What this changes and **why** (link the issue or the
-`docs/planning/ENHANCEMENTS.md` ticket if there is one).
+`dev/ENHANCEMENTS.md` ticket if there is one).
 
 ## Checklist
 
@@ -12,5 +12,5 @@ What this changes and **why** (link the issue or the
       ratcheted down in this PR)
 - [ ] Bug fixes include a regression test that fails on the pre-fix code
 - [ ] New/changed behavior is pinned by exact-value tests, not smoke tests
-- [ ] Ledger row updated in `docs/planning/ENHANCEMENTS.md` if this closes
+- [ ] Ledger row updated in `dev/ENHANCEMENTS.md` if this closes
       a tracked finding

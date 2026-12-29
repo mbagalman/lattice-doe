@@ -110,13 +110,19 @@ Most tools optimise for theoretical purity. This one optimises for practical con
 
 ---
 
-## What Comes Next
+## Documentation Map
 
-Below you'll find full documentation, examples, and implementation details. If you're here to go deep, keep reading. If you're here because your last experiment was a mess, start with the [Quick Start Guide](https://github.com/mbagalman/lattice-doe/blob/master/docs/quickstart.md).
+Start with the guide that fits what you need:
+
+- **[Quick Start Guide (10 minutes)](https://github.com/mbagalman/lattice-doe/blob/master/docs/quickstart.md)** — install to working powered design fast
+- **[Examples Gallery (6 notebooks)](https://github.com/mbagalman/lattice-doe/tree/master/examples)** — end-to-end worked problems (pricing, constrained screening, GLM, split-plot, multi-response, pilot augmentation)
+- **[Recipes](https://github.com/mbagalman/lattice-doe/blob/master/docs/recipes.md)** — copy-paste snippets for common workflows
+- **[User Guide](https://github.com/mbagalman/lattice-doe/blob/master/docs/user-guide.md)** — full reference covering all power modes, interfaces, diagnostics, and deployment
+- **[Optimality Criteria Explained](https://github.com/mbagalman/lattice-doe/blob/master/docs/DOE-Optimality-Criteria-Explained.md)** — conceptual background on I-, D-, and A-optimality
 
 ---
 
-**Power-assured optimal experimental designs for linear and GLM models.**
+## Capabilities at a Glance
 
 The package automatically searches for the minimum sample size `n` that achieves your target power, then selects the best design at that `n` under your chosen criterion (`"I"` by default, or `"D"` / `"A"`). If the search hits practical limits first, it returns the best design found and reports that clearly.
 
@@ -135,18 +141,23 @@ The package automatically searches for the minimum sample size `n` that achieves
 - **D-optimality** — maximises `det(X'X)`; preferred when precise coefficient estimation is the primary goal.
 - **A-optimality** — minimises `trace((X'X)⁻¹)`; equalises coefficient-estimate variances.
 
-New here? Start with the 10-minute guide: [Quick Start Guide](https://github.com/mbagalman/lattice-doe/blob/master/docs/quickstart.md).  
-Looking for task-oriented examples? See [Recipes](https://github.com/mbagalman/lattice-doe/blob/master/docs/recipes.md).  
-Want to see whole problems worked end to end? Browse the [Examples Gallery](https://github.com/mbagalman/lattice-doe/tree/master/examples): six notebooks covering pricing tests, constrained screening, binary outcomes, split-plot experiments, multiple responses, and adding runs to a pilot.
+**Which interface should I use?** All seven interfaces call the same underlying engine:
+
+| Interface | Best for | Extra | Guide |
+|---|---|---|---|
+| Python API | Full control, scripting, custom analysis | Core | [User Guide Ch. 8](https://github.com/mbagalman/lattice-doe/blob/master/docs/user-guide.md#chapter-8--python-api-full-programmatic-control) |
+| CLI (`lattice`) | Reproducible YAML pipelines, CI/CD | `[cli]` | [User Guide Ch. 9](https://github.com/mbagalman/lattice-doe/blob/master/docs/user-guide.md#chapter-9--cli-reproducible-file-based-pipelines) |
+| Streamlit Web UI (`lattice-app`) | Interactive no-code exploration and sharing | `[app]` | [User Guide Ch. 10](https://github.com/mbagalman/lattice-doe/blob/master/docs/user-guide.md#chapter-10--streamlit-web-ui-interactive-design-without-coding) |
+| Excel (`excel_run`) | Teams working in `.xlsx` workbooks | `[extras]` | [User Guide Ch. 11](https://github.com/mbagalman/lattice-doe/blob/master/docs/user-guide.md#chapter-11--excel-spreadsheet-driven-workflows) |
+| Google Sheets (`sheets_run`) | Distributed teams in Google Workspace | `[sheets]` | [User Guide Ch. 12](https://github.com/mbagalman/lattice-doe/blob/master/docs/user-guide.md#chapter-12--google-sheets-collaborative-cloud-based-workflows) |
+| Jupyter Widgets (`design_widget`) | Guided form inside notebooks | `[widgets]` | [User Guide Ch. 13](https://github.com/mbagalman/lattice-doe/blob/master/docs/user-guide.md#chapter-13--jupyter-widgets-interactive-in-notebook-ui) |
+| REST API (`lattice-api`) | Non-Python clients (R, JS) or shared services | `[server]` | [User Guide Ch. 14](https://github.com/mbagalman/lattice-doe/blob/master/docs/user-guide.md#chapter-14--rest-api-programmatic-access-and-microservice-integration) |
 
 ---
 
 ## Table of Contents
 
 - [Installation](#installation)
-- [Quick Start Guide (10 minutes)](https://github.com/mbagalman/lattice-doe/blob/master/docs/quickstart.md)
-- [Recipes](https://github.com/mbagalman/lattice-doe/blob/master/docs/recipes.md)
-- [Examples Gallery (6 notebooks)](https://github.com/mbagalman/lattice-doe/tree/master/examples)
 - [Quick Start — Python API](#quick-start--python-api)
 - [Quick Start — CLI](#quick-start--cli)
 - [Streamlit Web UI](#streamlit-web-ui)
@@ -160,9 +171,11 @@ Want to see whole problems worked end to end? Browse the [Examples Gallery](http
 - [Split-Plot Designs (Hard-to-Change Factors)](#split-plot-designs-hard-to-change-factors)
 - [Diagnostics](#diagnostics)
 - [Shareable Reports](#shareable-reports)
+- [Google Sheets Integration](#google-sheets-integration)
 - [Candidate Set & Algorithm Details](#candidate-set--algorithm-details)
 - [Reproducibility](#reproducibility)
 - [Troubleshooting](#troubleshooting)
+- [Contributing](#contributing)
 - [License](#license)
 
 ---
@@ -460,7 +473,7 @@ Each run is weighted by how informative it is at its own expected response under
 
 `baseline` is the expected response at the **reference point**. By default, for ordinary treatment coding this is the first level of each categorical factor, and for each continuous factor the value 0, or the bound nearest 0 if its range excludes 0. In an A/B test that is the control rate; in a dose-response study starting at 0 mg it is the placebo rate.
 
-To place the baseline at a specific scenario, use [the scenario helper](docs/user-guide.md#choosing-the-glm-reference) and pass its model row as `reference`. This changes the power calculation when the automatic reference differs from your control.
+To place the baseline at a specific scenario, use [the scenario helper](https://github.com/mbagalman/lattice-doe/blob/master/docs/user-guide.md#choosing-the-glm-reference) and pass its model row as `reference`. This changes the power calculation when the automatic reference differs from your control.
 
 > **Accuracy.** This is a large-sample approximation, typically within a point or two of simulated power. Check by simulation for small studies, rates near 0 or 1, or very large effects ([example notebook](https://github.com/mbagalman/lattice-doe/blob/master/examples/03_dose_response_glm.ipynb)). Before version 0.2 every run was given the weight at `baseline`, which is accurate only for small effects; pass `weights="null"` to reproduce those numbers.
 

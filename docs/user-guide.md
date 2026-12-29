@@ -4,9 +4,48 @@
 >
 > - **[Quick Start Guide](quickstart.md)** — get a working design in 10 minutes.
 > - **[Recipes](recipes.md)** — copy-paste task-oriented snippets.
+> - **[Examples Gallery](../examples/README.md)** — six worked Jupyter notebooks with saved outputs.
 > - **[README](../README.md)** — concise feature reference with configuration tables.
 >
 > This guide is different. It explains *why* things work the way they do, walks through realistic examples from first principles, and covers every interface the package provides. It assumes no prior knowledge of optimal experimental design, but does assume you are comfortable writing Python.
+
+## Table of Contents
+
+- [Part I — Foundations](#part-i--foundations)
+  - [Chapter 1 — What this package does and why it matters](#chapter-1--what-this-package-does-and-why-it-matters)
+  - [Chapter 2 — Installation and project layout](#chapter-2--installation-and-project-layout)
+- [Part II — Power Modes](#part-ii--power-modes)
+  - [Chapter 3 — Linear contrasts: detecting a specific effect](#chapter-3--linear-contrasts-detecting-a-specific-effect)
+  - [Chapter 4 — Global R²: testing whether the model explains variance](#chapter-4--global-r²-testing-whether-the-model-explains-variance)
+  - [Chapter 5 — GLM power: binary and count responses](#chapter-5--glm-power-binary-and-count-responses)
+  - [Chapter 6 — Multi-response designs: powering several outcomes simultaneously](#chapter-6--multi-response-designs-powering-several-outcomes-simultaneously)
+- [Part III — Optimality Criteria in Depth](#part-iii--optimality-criteria-in-depth)
+  - [Chapter 7 — Choosing between I, D, and A](#chapter-7--choosing-between-i-d-and-a)
+- [Part IV — The Interfaces](#part-iv--the-interfaces)
+  - [Chapter 8 — Python API: full programmatic control](#chapter-8--python-api-full-programmatic-control)
+  - [Chapter 9 — CLI: reproducible file-based pipelines](#chapter-9--cli-reproducible-file-based-pipelines)
+  - [Chapter 10 — Streamlit web UI: interactive design without coding](#chapter-10--streamlit-web-ui-interactive-design-without-coding)
+  - [Chapter 11 — Excel: spreadsheet-driven workflows](#chapter-11--excel-spreadsheet-driven-workflows)
+  - [Chapter 12 — Google Sheets: collaborative cloud-based workflows](#chapter-12--google-sheets-collaborative-cloud-based-workflows)
+  - [Chapter 13 — Jupyter Widgets: interactive in-notebook UI](#chapter-13--jupyter-widgets-interactive-in-notebook-ui)
+  - [Chapter 14 — REST API: programmatic access and microservice integration](#chapter-14--rest-api-programmatic-access-and-microservice-integration)
+- [Part V — Advanced Design Features](#part-v--advanced-design-features)
+  - [Chapter 15 — Split-plot designs: hard-to-change factors](#chapter-15--split-plot-designs-hard-to-change-factors)
+  - [Chapter 16 — Blocked designs: accounting for nuisance variation](#chapter-16--blocked-designs-accounting-for-nuisance-variation)
+  - [Chapter 17 — Feasibility constraints: excluding impossible factor combinations](#chapter-17--feasibility-constraints-excluding-impossible-factor-combinations)
+  - [Chapter 18 — Augmenting an existing design](#chapter-18--augmenting-an-existing-design)
+- [Part VI — Analysis, Visualisation, and Reports](#part-vi--analysis-visualisation-and-reports)
+  - [Chapter 19 — Power curves: visualising the design–power relationship](#chapter-19--power-curves-visualising-the-designpower-relationship)
+  - [Chapter 20 — Sensitivity analysis and robustness](#chapter-20--sensitivity-analysis-and-robustness)
+  - [Chapter 21 — Minimum detectable effect](#chapter-21--minimum-detectable-effect)
+  - [Chapter 22 — Shareable reports](#chapter-22--shareable-reports)
+- [Part VII — Reproducibility, Deployment, and Troubleshooting](#part-vii--reproducibility-deployment-and-troubleshooting)
+  - [Chapter 23 — Reproducibility](#chapter-23--reproducibility)
+  - [Chapter 24 — Deployment and scaling](#chapter-24--deployment-and-scaling)
+  - [Chapter 25 — Troubleshooting](#chapter-25--troubleshooting)
+- [Appendix A — Configuration quick reference](#appendix-a--configuration-quick-reference)
+- [Appendix B — Statistical background](#appendix-b--statistical-background)
+- [Appendix C — Interface comparison table](#appendix-c--interface-comparison-table)
 
 ---
 
@@ -70,7 +109,7 @@ This is the sum of the variances of all coefficient estimates. Where D-optimalit
 - The design space is constrained by feasibility constraints that rule out part of the box
 - The model is strongly nonlinear in the factors (e.g. a quadratic or interaction-heavy formula)
 
-The package's `compare_criteria` function runs all three criteria for your specific formula, factors, and power target and returns a side-by-side summary — `n`, achieved power, I-criterion value, and D-efficiency — so you can see the practical tradeoff before committing to a design. This is covered in detail in Chapter 7.
+The package's `compare_criteria` function runs all three criteria for your specific formula, factors, and power target and returns a side-by-side summary — `n`, achieved power, elapsed time, condition number, and D-efficiency — so you can see the practical tradeoff before committing to a design. This is covered in detail in Chapter 7.
 
 ---
 
@@ -326,16 +365,17 @@ lattice_doe/api_server/   # FastAPI REST API server (ships with the [server] ext
     ├── compare.py        # POST /compare_criteria
     └── augment.py        # POST /augment
 
-docs/                     # documentation
+docs/                     # user documentation
+├── README.md             # documentation map
 ├── quickstart.md         # 10-minute getting-started guide
 ├── recipes.md            # task-oriented code snippets
 ├── user-guide.md         # this document
-└── planning/             # internal design and review notes
+└── DOE-Optimality-Criteria-Explained.md  # conceptual background on I/D/A criteria
 
 tests/                    # test suite (pytest)
 ```
 
-**The public API surface is everything exported from `lattice_doe/__init__.py`.** You should never need to import from any submodule directly for ordinary use. The one exception noted in the recipes is `from lattice_doe.power_curves import power_curve_by_n` when you need access to the Plotly figure object — the top-level wrapper discards it.
+**Most public entry points are re-exported from `lattice_doe/__init__.py`.** Two submodules are also part of normal usage: `lattice_doe.contrasts` (for `contrast_from_scenarios` and `glm_contrast_from_scenarios`) and `lattice_doe.power_curves` (when you need the figure object returned alongside the data — the top-level wrappers return a DataFrame only).
 
 The backward-compat wrappers (`design.py`, `diagnostics.py`) exist because those modules were previously monolithic and were split during a refactoring pass. They continue to work exactly as before; you do not need to update existing code that imports from them.
 
@@ -2713,6 +2753,7 @@ Exit code is 0 on success, non-zero on validation failure. This makes `--dry-run
 | `--n-whole-plots N` | Number of whole plots. Required with `--htc-factors`. |
 | `--eta ETA` | Variance ratio σ²_wp / σ²_sp (default 1.0). |
 | `--subplots-per-wp S` | Sub-plots per whole plot. Omit for automatic. |
+| `--df-method {auto,conservative,sp_only}` | Denominator degrees-of-freedom method (default `auto`). |
 
 **Other interface flags** (covered in their respective chapters):
 
@@ -4445,7 +4486,7 @@ design run is typically 10–120 seconds depending on complexity.
 
 #### 14.5 Request/response schema overview
 
-Every request body follows the same structural pattern:
+Single-response endpoints (`POST /design`, `/power_curve/*`, `/sensitivity`, `/mde`, `/compare_criteria`) share the same structural pattern:
 
 ```
 formula        string              Patsy formula
@@ -4453,6 +4494,8 @@ factors        object              {"Name": [lo, hi]} or {"Name": ["lvl1", "lvl2
 power_cfg      object              Power configuration (see below)
 design_opts    object (optional)   Design generation options
 ```
+
+`POST /multiresponse_design` uses `multi_cfg` (mirroring `MultiResponseOptions`, with a `responses` list and `power_combination` rule) in place of `power_cfg`.
 
 **Factor specification**
 
@@ -8261,8 +8304,8 @@ Install it with: pip install "lattice-doe[extras]"
 
 Other common Excel issues:
 
-- **File is open in Excel.** On Windows, Excel holds an exclusive write lock on `.xlsx` files that are currently open. Close the file in Excel before calling `run_from_excel` or `write_excel_template`.
-- **Wrong sheet names.** The package reads specific sheet names (`SETTINGS`, `FACTORS`, `RESPONSES`). If your workbook was renamed or a sheet was deleted, you will get a `KeyError` on the sheet name. Re-generate the template with `write_excel_template` to restore the expected structure.
+- **File is open in Excel.** On Windows, Excel holds an exclusive write lock on `.xlsx` files that are currently open. Close the file in Excel before calling `excel_run` or `create_excel_template`.
+- **Missing or renamed `Config` sheet / sentinel sections.** The package reads a single `Config` sheet organised into `[SETTINGS]`, `[CONTRAST]`, `[FACTORS]`, and (optionally) `[RESPONSES]` sentinel sections. If the `Config` sheet was renamed or a sentinel marker was deleted, re-generate the template with `create_excel_template` to restore the expected structure.
 - **Cell format mismatch.** Numeric cells formatted as text (e.g., after copying from another application) parse as empty strings. Select the affected cells in Excel, change their format to *Number*, and re-enter the values.
 
 ---
@@ -8945,7 +8988,7 @@ The Python API is the most capable interface and the one all other interfaces ar
 
 Best for: scripting, automation, post-processing results in pandas/matplotlib, integration with proprietary Python pipelines.
 
-Chapter references: §6 (multi-response), §8 (Python API), §15 (reproducibility), §17 (augmentation), §18–23 (analysis functions).
+Chapter references: §6 (multi-response), §8 (Python API), §18 (augmentation), §19–22 (analysis and reports), §23 (reproducibility).
 
 #### CLI (`lattice`)
 
@@ -8955,7 +8998,7 @@ The CLI is the right choice for **reproducible pipelines**: commit the YAML conf
 
 Best for: CI/CD, batch production of designs, reproducible reporting pipelines.
 
-Chapter references: §8.3 (CLI overview), §24.3 (deployment).
+Chapter references: §9 (CLI), §24 (deployment).
 
 Install extra: `pip install "lattice-doe[cli]"` for YAML parsing.
 
@@ -8973,9 +9016,9 @@ Install extra: `pip install "lattice-doe[app]"`.
 
 #### Excel interface
 
-The Excel interface uses a three-sheet workbook template (`SETTINGS`, `FACTORS`, `RESPONSES`). A Python call to `run_from_excel` reads the template, runs the design, and writes the result design table and summary metrics back into a new sheet in the same workbook. Generate a blank template with `write_excel_template`.
+The Excel interface uses a workbook with a single `Config` sheet organised into sentinel sections (`[SETTINGS]`, `[CONTRAST]`, `[FACTORS]`, and optionally `[RESPONSES]`). A Python call to `excel_run` reads the `Config` sheet, runs the design, and writes the `Results`, `Design`, `Buckets`, and `ModelMatrix` sheets back into the same workbook. Generate a blank template with `create_excel_template`.
 
-Excel supports all design types but not the post-design analysis functions. There is no report output — results are written directly to the workbook. The file must not be open in Excel when `run_from_excel` is called on Windows.
+Excel supports all design types but not the post-design analysis functions. There is no report output — results are written directly to the workbook. The file must not be open in Excel when `excel_run` is called on Windows.
 
 Best for: teams with an Excel-first workflow, stakeholders who want to specify factors and review results in a familiar tool.
 
@@ -8985,7 +9028,7 @@ Install extra: `pip install "lattice-doe[extras]"` for `openpyxl`.
 
 #### Google Sheets interface
 
-The Sheets interface is structurally identical to the Excel interface: the same three-tab layout (`SETTINGS`, `FACTORS`, `RESPONSES`), same parameter set, same result write-back. The difference is that the workbook lives in Google Drive, so multiple collaborators can fill in the template simultaneously and access results without file transfers.
+The Sheets interface uses the same sentinel-based `Config` sheet layout (`[SETTINGS]`, `[CONTRAST]`, `[FACTORS]`, `[RESPONSES]`), same parameter set, and same result write-back (`sheets_run` / `create_sheet_template`). The difference is that the workbook lives in Google Drive, so multiple collaborators can fill in the template simultaneously and access results without file transfers.
 
 Authentication uses either a service account JSON key (automated/CI use) or OAuth2 browser flow (interactive use). The spreadsheet must be shared with the service account's email address.
 
@@ -9003,7 +9046,7 @@ The widget is useful for users who work primarily in notebooks and want a guided
 
 Best for: notebook-based workflows, teaching, exploratory sessions where a form is more convenient than code.
 
-Chapter references: §15 (Widgets).
+Chapter references: §13 (Widgets).
 
 #### REST API
 
@@ -9027,7 +9070,7 @@ The API does not generate HTML or PDF reports; report generation is a server-sid
 
 Best for: integration with non-Python platforms, shared design services, microservice architectures.
 
-Chapter references: §24 (REST API and deployment).
+Chapter references: §14 (REST API), §24 (deployment).
 
 Install extra: `pip install "lattice-doe[server]"`.
 

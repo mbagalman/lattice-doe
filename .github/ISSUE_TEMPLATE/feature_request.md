@@ -23,4 +23,4 @@ result = find_optimal_design(..., new_option=...)
 ## Alternatives considered
 
 Workarounds you tried, or why existing options (see `docs/user-guide.md`
-and the backlog in `docs/planning/ENHANCEMENTS.md`) don't fit.
+and the backlog in `dev/ENHANCEMENTS.md`) don't fit.

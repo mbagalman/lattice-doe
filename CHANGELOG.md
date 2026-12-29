@@ -211,7 +211,7 @@ Initial public release of `lattice-doe`.
   search upper bound is now capped at what the candidate pool supports; if the
   capped search cannot reach the target power, a warning names both `max_n`
   and `candidate_points`, and a pool too small for the smallest estimable
-  design raises an actionable error up front. (TICKET-039)
+  design raises an actionable error up front.
 - Streamlit app: values entered on one page are no longer lost when
   navigating to another page and back.
 - CLI output is forced to UTF-8 on Windows so `lattice --help` and design

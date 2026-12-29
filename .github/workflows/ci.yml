@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Baselines measured 2026-08-15 after IA-1/TD-9 (ledgered in
-      # docs/planning/ENHANCEMENTS.md, TD-11). The gates fail on GROWTH only;
+      # dev/ENHANCEMENTS.md, TD-11). The gates fail on GROWTH only;
       # when a cleanup lowers a count, ratchet the baseline down here in the
       # same PR. Tool versions, Python, AND the numpy/pandas/stubs versions
       # are all pinned below because the mypy count depends on every one of

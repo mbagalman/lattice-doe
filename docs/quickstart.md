@@ -84,29 +84,6 @@ Outputs:
 4. **GLM responses** (binomial/Poisson): swap `PowerContrastConfig` for `PowerGLMContrastConfig` and set `family`/`baseline`. See `lattice --template glm-binomial` for a full YAML starter.
 5. **Multi-response designs**: use `find_multiresponse_design(...)` with `MultiResponseOptions` to power several responses simultaneously under a combined rule (`"min"`, `"product"`, or `"weighted_mean"`).
 
-## 5b) Export a shareable HTML report
-
-After running a design you can generate a self-contained HTML file — no internet connection required, safe to email — with `generate_report()`:
-
-```bash
-# Install the report extra first
-pip install "lattice-doe[report]"
-```
-
-```python
-from lattice_doe import generate_report
-
-generate_report(
-    result=result,       # dict returned by find_optimal_design()
-    formula=formula,
-    factors=factors,
-    power_cfg=power_cfg,
-    output_path="./quickstart_report.html",
-)
-```
-
-The report includes the configuration summary, power metrics, design table, diagnostics, and an embedded power-curve figure. For PDF output, change the extension to `.pdf` (requires `pip install "lattice-doe[report-pdf]"`). See [Shareable Reports](../README.md#shareable-reports) in the main README for all options.
-
 ## 5) Streamlit web UI
 
 The interactive web front-end lets you configure and run designs without writing code.
@@ -140,7 +117,30 @@ docker build -t lattice-doe .
 docker run -p 8501:8501 lattice-doe
 ```
 
-## 6) If something fails
+## 6) Export a shareable HTML report
+
+After running a design you can generate a self-contained HTML file — no internet connection required, safe to email — with `generate_report()`:
+
+```bash
+# Install the report extra first
+pip install "lattice-doe[report]"
+```
+
+```python
+from lattice_doe import generate_report
+
+generate_report(
+    result=result,       # dict returned by find_optimal_design()
+    formula=formula,
+    factors=factors,
+    power_cfg=power_cfg,
+    output_path="./quickstart_report.html",
+)
+```
+
+The report includes the configuration summary, power metrics, design table, diagnostics, and an embedded power-curve figure. For PDF output, change the extension to `.pdf` (requires `pip install "lattice-doe[report-pdf]"`). See [Shareable Reports](../README.md#shareable-reports) in the main README for all options.
+
+## 7) If something fails
 
 - `ValueError: power_cfg.max_n must be greater than p`:
   increase `max_n` or simplify the formula.
@@ -148,3 +148,9 @@ docker run -p 8501:8501 lattice-doe
   raise `max_n`, increase `starts`, and/or enable `auto_candidate=True`.
 - Parallel on macOS/Windows:
   put `workers > 1` calls under `if __name__ == "__main__":`.
+
+## Where to go next
+
+- [Examples Gallery](../examples/README.md) — six worked Jupyter notebooks with saved outputs
+- [Recipes](recipes.md) — copy-paste snippets for common workflows
+- [User Guide](user-guide.md) — full reference covering every power mode and interface
