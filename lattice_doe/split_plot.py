@@ -607,7 +607,8 @@ def split_plot_contrast_df(
             )
         return np.asarray(out)
 
-    df = np.where(is_wp, df_wp, df_sp).astype(int)
+    df = np.full(L.shape[0], df_sp, dtype=int)
+    df[is_wp] = df_wp
     df[mixed] = _mixed_df(L[mixed])
     if np.any(is_wp):
         return df, bool(np.all(df == df[0]))
