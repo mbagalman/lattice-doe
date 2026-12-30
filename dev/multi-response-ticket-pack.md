@@ -1030,7 +1030,7 @@ as a separate sub-task in session 6 if time permits.
   `_sp_eval`, binary bisection loop structure
 - **Existing REST models:** `api_server/models/common.py`, `api_server/models/power.py` —
   `PowerCfgModel` discriminated union pattern
-- **Prior ticket pack:** [`docs/planning/split-plot-ticket-pack.md`](split-plot-ticket-pack.md)
+- **Prior ticket pack:** [`dev/split-plot-ticket-pack.md`](split-plot-ticket-pack.md)
 - **ENHANCEMENTS.md backlog entry:** Enhancement 23 row in High effort · High value table
 
 ### Key formulas summary

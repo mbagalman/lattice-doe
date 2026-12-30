@@ -1,6 +1,6 @@
 # progress.py
 # License: MIT
-"""Unified search-progress reporting (UX-3).
+"""Unified search-progress reporting.
 
 A single :class:`ProgressEvent` describes where a design search is, and
 :class:`ProgressReporter` delivers those events to any interface — CLI stderr,

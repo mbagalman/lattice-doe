@@ -36,9 +36,12 @@ Use this when you want a fast side-by-side tradeoff across criteria.
 ## 2) Add runs to an existing design without rebuilding from scratch
 
 ```python
+import pandas as pd
 from lattice_doe import augment_design, DesignOptions
 
-# existing_design is your current design DataFrame
+# Load the runs you already have: one column per factor
+existing_design = pd.read_csv("my_design.csv")
+
 augmented_df, new_runs_df = augment_design(
     design_df=existing_design,
     m=4,
@@ -55,7 +58,7 @@ Use this when budget unlocks a few extra runs and you need incremental improveme
 
 ## 3) Check robustness to assumptions (sensitivity)
 
-Assumes you already have a `result` from `find_optimal_design(...)` (see Recipe 1 or the Quick Start Guide).
+Assumes you already have `formula`, `factors`, `power_cfg` and a `result` from `find_optimal_design(...)` (see the [Quick Start Guide](quickstart.md)).
 
 Contrast mode (vary sigma):
 
@@ -101,7 +104,7 @@ print(sens_r2["data"].head())     # columns: r2_target, power, noncentrality_lam
 
 ## 4) Compute minimum detectable effect (MDE) for a fixed design
 
-Assumes you already have a `result` from `find_optimal_design(...)`.
+Uses the same `formula`, `factors`, `power_cfg` and `result` as Recipe 3.
 
 ```python
 from lattice_doe import min_detectable_effect
@@ -198,19 +201,23 @@ Requires `pip install "lattice-doe[viz]"` (includes `plotly>=5.0`).
 from lattice_doe.power_curves import power_curve_by_n
 from lattice_doe import PowerContrastConfig, DesignOptions
 
+formula = "~ 1 + A + B + A:B"
+factors = {"A": ["low", "high"], "B": (0.0, 10.0)}
 power_cfg = PowerContrastConfig(L=[[0,0,1,0]], delta=[0.5], sigma=1.0, power=0.80)
 opts = DesignOptions(auto_candidate=True, starts=5, random_state=42)
 
-result = power_curve_by_n(
-    formula="~ 1 + A + B + A:B",
-    factors={"A": ["low","high"], "B": (0.0, 10.0)},
+curve = power_curve_by_n(
+    formula=formula,
+    factors=factors,
     power_cfg=power_cfg,
+    n_range=(5, 30),   # without this the sweep goes up to n = 400, which is slow
+    n_points=8,
     design_opts=opts,
     plot=True,
     plot_backend="plotly",
 )
 
-fig = result["figure"]   # plotly.graph_objects.Figure
+fig = curve["figure"]    # plotly.graph_objects.Figure
 fig.show()               # opens interactive chart in browser / Jupyter
 ```
 
@@ -250,7 +257,7 @@ For Streamlit, pass the figure directly to `st.plotly_chart`:
 
 ```python
 import streamlit as st
-st.plotly_chart(result["figure"], use_container_width=True)
+st.plotly_chart(curve["figure"], use_container_width=True)
 ```
 
 ## 9) Split-plot design for hard-to-change factors
@@ -278,25 +285,23 @@ L, delta = contrast_from_scenarios(
     formula, factors,
     {"Temperature": 150.0, "Catalyst": "A", "Time": 10.0},
     {"Temperature": 250.0, "Catalyst": "B", "Time": 60.0},
-    sesoi=1.0,
+    sesoi=4.0,
 )
-power_cfg = PowerContrastConfig(L=L, delta=delta, power=0.80, sigma=1.0, max_n=200)
+power_cfg = PowerContrastConfig(L=L, delta=delta, power=0.80, sigma=1.0, max_n=80)
 
-result = find_optimal_design(
-    formula=formula,
-    factors=factors,
-    power_cfg=power_cfg,
-    design_opts=DesignOptions(
-        split_plot=SplitPlotOptions(
-            htc_factors=["Temperature", "Catalyst"],
-            n_whole_plots=8,
-            eta=2.0,           # assume WP variance is 2× SP variance
-            df_method="auto",
-        ),
-        starts=8,
-        random_state=42,
+opts = DesignOptions(
+    split_plot=SplitPlotOptions(
+        htc_factors=["Temperature", "Catalyst"],
+        n_whole_plots=8,       # smallest number to consider; the search adds more as needed
+        eta=2.0,               # assume WP variance is 2× SP variance
+        subplots_per_wp=4,
+        df_method="auto",
     ),
+    starts=3,
+    candidate_points=300,      # keeps this to a minute or two; raise both for a final design
+    random_state=42,
 )
+result = find_optimal_design(formula, factors, power_cfg, opts)
 
 print(f"n = {result['report']['n']},  achieved power = {result['report']['achieved_power']:.3f}")
 sp = result["report"]["split_plot"]
@@ -313,22 +318,21 @@ df = power_curve_by_wp(
     subplots_per_wp=4,
     htc_factors=["Temperature", "Catalyst"],
     eta=2.0,
-    wp_range=(4, 14),
-    wp_points=8,
-    design_opts=DesignOptions(starts=5, random_state=42),
+    wp_range=(6, 16),
+    wp_points=6,
+    design_opts=DesignOptions(starts=3, candidate_points=300, random_state=42),
 )
 print(df)  # n_wp, n_total, power, noncentrality_lambda
 ```
 
-Use this to present a cost/power tradeoff to stakeholders: each additional whole plot requires resetting all HTC factors, so the curve reveals the minimum number of resets needed to hit your power target.
+Use this to present a cost/power tradeoff to stakeholders: each additional whole plot requires resetting all HTC factors, so the curve reveals the minimum number of resets needed to hit your power target. Each point is a separate search, so the curve can dip slightly from one point to the next; raise `starts` to smooth it.
 
 ### Checking a split-plot design after the fact
 
-Keep the `DesignOptions` you built the design with and pass them to `power_sensitivity`, `min_detectable_effect` or `robustness_report`. They then use the split-plot power calculation and agree with the search:
+Keep the `DesignOptions` you built the design with (`opts` above) and pass them to `power_sensitivity`, `min_detectable_effect` or `robustness_report`. They then use the split-plot power calculation and agree with the search:
 
 ```python
-opts = DesignOptions(split_plot=SplitPlotOptions(...), starts=8, random_state=42)
-result = find_optimal_design(formula, factors, power_cfg, opts)
+from lattice_doe import power_sensitivity
 
 sens = power_sensitivity(formula, factors, power_cfg, result["design_df"], design_opts=opts)
 print(sens["nominal_power"])  # same as result["report"]["achieved_power"]

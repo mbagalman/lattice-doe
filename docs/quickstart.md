@@ -54,9 +54,12 @@ print("achieved_power:", round(result["report"]["achieved_power"], 4))
 print(result["design_df"].head())
 ```
 
+The search tries many designs, so this can take a minute or two.
+
 You should get:
 - `result["design_df"]`: selected run table
 - `result["buckets_df"]`: counts by factor-level bucket
+- `result["model_matrix"]`: the model matrix used for the power calculation
 - `result["report"]`: diagnostics and search metadata
 
 ## 3) CLI quick start
@@ -144,8 +147,9 @@ The report includes the configuration summary, power metrics, design table, diag
 
 - `ValueError: power_cfg.max_n must be greater than p`:
   increase `max_n` or simplify the formula.
-- No convergence warning:
-  raise `max_n`, increase `starts`, and/or enable `auto_candidate=True`.
+- `RuntimeWarning: Target power not reached`:
+  the design falls short of your target. The message says which limit stopped the
+  search. Raise `max_n`, increase `starts`, and/or enable `auto_candidate=True`.
 - Parallel on macOS/Windows:
   put `workers > 1` calls under `if __name__ == "__main__":`.
 

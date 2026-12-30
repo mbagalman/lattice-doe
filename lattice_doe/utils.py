@@ -107,7 +107,7 @@ def normalize_factors(
     factors: FactorSpec,
     formula: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Normalize factor specs, resolving the discriminated dict forms (UX-5).
+    """Normalize factor specs, resolving the discriminated dict forms.
 
     Accepts, per factor:
       * ``{"type": "continuous", "low": lo, "high": hi}`` → ``_ContinuousSpec``
@@ -355,7 +355,7 @@ def model_matrix_preview(
     are built structurally from per-factor codings) but can undercount
     derived cross-factor terms such as ``C(a + b)``. A single-row frame
     containing only the first level of each categorical would undercount p
-    for every categorical model (UX-1), which is why a representative frame
+    for every categorical model, which is why a representative frame
     is used at all.
 
     The reported count is **exact** only when the categorical cross was fully
@@ -406,7 +406,7 @@ def safe_name_slug(
     maxlen: int = 60,
     prefix: str = "",
 ) -> str:
-    """A filesystem/sheet-safe identifier for a user-supplied label (UX-67).
+    """A filesystem/sheet-safe identifier for a user-supplied label.
 
     Response names are free-form (``ResponseSpec`` accepts ``"Yield/Day"``),
     but they end up inside filenames, Excel sheet titles and widget keys,
@@ -421,7 +421,7 @@ def safe_name_slug(
     CASE-INSENSITIVE (``casefold``): Windows filenames and Excel worksheet
     titles do not distinguish case, so the distinct response names ``Yield``
     and ``yield`` must not map to case-only-different slugs — that silently
-    overwrites files and desyncs sheet indexes (UX-69). Elements already in
+    overwrites files and desyncs sheet indexes. Elements already in
     *existing* may be any case; returned slugs keep the original casing.
     Callers keep the ORIGINAL name alongside the slug (e.g. in report
     metadata) so nothing is lost.
@@ -432,7 +432,7 @@ def safe_name_slug(
     set may be seeded directly with existing worksheet titles. Checking the
     bare slug against prefixed titles misses the collision, and the
     spreadsheet backend then renames the sheet behind the caller's back
-    while the index records the requested title (UX-73). *maxlen* still
+    while the index records the requested title. *maxlen* still
     bounds the slug alone; the returned value never includes *prefix*.
     """
     cleaned = "".join(

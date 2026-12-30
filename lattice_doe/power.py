@@ -277,7 +277,7 @@ def contrast_power(
     ValueError
         If L, delta or sigma contain non-finite values (NaN/inf) —
         a NaN noncentrality would otherwise be silently clipped to a
-        zero effect (RV-15).
+        zero effect.
     """
     _require_scipy()
     _require_finite_contrast(L, delta, sigma=sigma)
@@ -483,7 +483,7 @@ def global_r2_power(
         the tested-predictor count explicitly when X contains adjustment
         columns that are not under test — e.g. blocked designs pass the
         treatment-slope count so block dummies reduce error df but are not
-        counted as tested predictors (SR-17).
+        counted as tested predictors.
 
     Returns
     -------
@@ -580,8 +580,8 @@ def contrast_power_sp(
 
         λ = δᵀ [L M⁻¹ Lᵀ]⁺ δ / σ²_sp,   df1 = rank(L)
 
-    **Stratum-spanning fallback.**  When rows of L span both strata under
-    ``df_method="auto"``, no single denominator df exists for a joint F-test.
+    **Stratum-spanning fallback.**  When L combines pure whole-plot rows with
+    rows that have a different df under ``df_method="auto"``, no single denominator df exists for a joint F-test.
     In that case each row is tested individually (1 numerator df, its own
     stratum's denominator df) and the *minimum* power across rows is
     returned.  This is a conservative worst-case-per-row bound, **not** the
@@ -589,7 +589,9 @@ def contrast_power_sp(
     with whole-plot df instead.
 
     Denominator df is assigned per contrast row via df_method:
-    - "auto"         : WP df for pure-WP contrasts, SP df for others.
+    - "auto"         : WP df for pure-WP contrasts, SP df for contrasts
+      estimable within whole plots, and a Satterthwaite df (capped at the SP
+      df) for contrasts that mix both error strata.
     - "conservative" : always WP df.
     - "sp_only"      : always SP df.
 
@@ -598,15 +600,14 @@ def contrast_power_sp(
     because it comes from the stratum heuristic below).
 
     .. note:: **Denominator df approximation.**
-        df assignment uses a stratum-classification heuristic rather than
-        a full small-sample mixed-model method (Satterthwaite or
-        Kenward-Roger).  For balanced designs with a single variance
+        Contrasts within one stratum get that stratum's nominal df; only
+        contrasts mixing both strata use Satterthwaite. This is not a full
+        Kenward-Roger analysis.  For balanced designs with a single variance
         component (η) this gives exact denominator df.  For unbalanced
         designs, near-singular settings, or more complex variance
         structures the heuristic can produce conservative or
         anti-conservative power estimates.  Use ``df_method="conservative"``
-        when in doubt; Satterthwaite/KR support is a planned future
-        enhancement.
+        when in doubt.
 
     Parameters
     ----------
@@ -671,8 +672,7 @@ def contrast_power_sp(
     from .split_plot import (
         build_split_plot_covariance_inv,
         gls_information_matrix,
-        classify_contrasts,
-        split_plot_df_denom,
+        split_plot_contrast_df,
     )
 
     V_inv = build_split_plot_covariance_inv(Z, eta)
@@ -680,11 +680,10 @@ def contrast_power_sp(
     M_inv = np.linalg.inv(M)
 
     htc_cols: List[int] = list(htc_factor_cols) if htc_factor_cols is not None else []
-    is_wp = classify_contrasts(L, htc_cols, p)
-    df_denoms = split_plot_df_denom(X, Z, is_wp, df_method, htc_cols or None)
+    df_denoms, joint = split_plot_contrast_df(L, X, Z, eta, df_method, htc_cols)
 
     # Joint Wald F-test whenever a single denominator df applies to every row.
-    if np.all(df_denoms == df_denoms[0]):
+    if joint:
         V_c = _symmetrize(L @ M_inv @ L.T)
         if np.linalg.matrix_rank(V_c) == 0:
             return ContrastPowerResult(power=0.0, lam=0.0)
@@ -750,7 +749,7 @@ def global_r2_power_sp(
         λ = f² · max(1, tr(Ṽ⁻¹) − df_num)   (lambda_mode="n_minus_p")
     where Ṽ⁻¹ = (η ZZ' + I)⁻¹ is the scaled inverse covariance.
 
-    The error stratum follows the tested terms (SR-27):
+    The error stratum follows the tested terms:
 
     * **All predictors whole-plot** (rank(X) = rank(X_wp), detectable when
       *htc_factor_cols* is provided): the test lives in the between-plot
@@ -758,7 +757,7 @@ def global_r2_power_sp(
       λ = f²·(1+η)·Σ_j m_j/(1+η·m_j), the exact plot-mean analysis for
       balanced designs (MC-verified).
     * **Otherwise** (mixed or sub-plot predictors): the sub-plot stratum df,
-      consistent with ``split_plot_df_denom`` (SR-11):
+      consistent with ``split_plot_df_denom``:
       df_denom = n − n_wp − (rank(X) − rank(X_wp)), with the blended
       tr(Ṽ⁻¹) noncentrality and its documented warning.
 
@@ -949,8 +948,7 @@ def combine_powers(
     ValueError
         If *powers* is empty, *rule* is not one of the three valid values,
         or (for ``"weighted_mean"``) *weights* has a different length than
-        *powers* or a non-positive sum (SR-24a: a length mismatch previously
-        truncated silently via ``zip``, dropping responses from the mean).
+        *powers* or a non-positive sum.
     """
     if len(powers) == 0:
         raise ValueError("combine_powers: powers list must not be empty.")
@@ -1063,17 +1061,12 @@ def eval_response_power(
             # Report the stratum df actually used (SR-22); the eta = 0
             # shortcut delegates to OLS, where the pooled df2 is correct.
             if split_plot_opts.eta > 0.0:
-                from .split_plot import classify_contrasts, split_plot_df_denom
+                from .split_plot import split_plot_contrast_df
 
-                _is_wp_e = classify_contrasts(
-                    np.atleast_2d(np.asarray(cfg.L, dtype=float)),
-                    htc_cols,
-                    X.shape[1],
+                _dfs_e, _ = split_plot_contrast_df(
+                    cfg.L, X, Z, split_plot_opts.eta, split_plot_opts.df_method, htc_cols
                 )
-                _dfs_e = split_plot_df_denom(
-                    X, Z, _is_wp_e, split_plot_opts.df_method, htc_cols or None
-                )
-                df2 = int(_dfs_e[0]) if np.all(_dfs_e == _dfs_e[0]) else int(_dfs_e.min())
+                df2 = int(_dfs_e.min())
         else:
             result = contrast_power(cfg.L, cfg.delta, X, cfg.sigma, cfg.alpha, jitter=jitter)
         return {
@@ -1153,7 +1146,7 @@ def hotelling_t2_power(
     F_crit = F_{1−α}(df1, df2)
     Power  = 1 − ncF(F_crit; df1, df2, λ)
 
-    .. note:: **Approximation scope (SR-20b).**
+    .. note:: **Approximation scope.**
         These df are the Hotelling T² form, exact when
         s = min(rank(L), k) = 1 (single contrast row, or single response) —
         MC-verified. For s ≥ 2 the approximation is slightly

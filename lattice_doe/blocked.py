@@ -155,7 +155,7 @@ def build_blocked_design(
     factors : dict, optional
         The factor specification, forwarded to each within-block search so
         the builder can classify numeric-coded categoricals correctly for
-        pre-allocation (IA-2/TD-9). Without it, dtype inference silently
+        pre-allocation. Without it, dtype inference silently
         skipped allocation — and its per-cell bounds — for specs such as
         ``{"g": [0, 1, 2]}``.
 

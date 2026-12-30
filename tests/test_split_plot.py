@@ -3336,3 +3336,107 @@ class TestSplitPlotDesignEvaluation:
         # Hard-to-change factors are read off the design and df_method defaults to "auto".
         np.testing.assert_allclose(bare["power"], with_opts["power"], rtol=0, atol=1e-12)
         assert bare["power"].iloc[0] == pytest.approx(report["achieved_power"], abs=1e-9)
+
+
+# ===========================================================================
+# TestMixedStratumContrastDf — "auto" df for contrasts carrying both errors
+# ===========================================================================
+
+class TestMixedStratumContrastDf:
+    """df_method="auto" gave the full sub-plot df to a whole-plot factor
+    compared at one level of a sub-plot factor, overstating power."""
+
+    HTC = [0, 1]  # Intercept, A
+
+    @staticmethod
+    def _balanced(r=3, b=4):
+        """2-level HTC factor A, r whole plots per level, b-level ETC factor B
+        in every whole plot (sum-coded, full interaction)."""
+        n_wp = 2 * r
+        A = np.repeat(np.tile([-1.0, 1.0], r), b)
+        contr = np.vstack([np.eye(b - 1), -np.ones(b - 1)])
+        B = np.tile(contr, (n_wp, 1))
+        X = np.column_stack([np.ones(n_wp * b), A, B, A[:, None] * B])
+        return X, build_whole_plot_indicator(n_wp * b, n_wp, b), contr
+
+    def _a_at_b(self, contr, level):
+        b = len(contr)
+        return np.concatenate([[0.0, 2.0], np.zeros(b - 1), 2.0 * contr[level]])
+
+    def _df(self, L, X, Z, eta=1.0, method="auto", cols=HTC):
+        from lattice_doe.split_plot import split_plot_contrast_df
+        return split_plot_contrast_df(L, X, Z, eta, method, cols)
+
+    @pytest.mark.parametrize("r,b,eta", [(3, 4, 0.5), (3, 4, 1.0), (4, 3, 5.0), (2, 6, 1.0)])
+    def test_matches_textbook_satterthwaite(self, r, b, eta):
+        X, Z, contr = self._balanced(r, b)
+        df_a, df_e = 2 * (r - 1), 2 * (r - 1) * (b - 1)
+        ms_a, w_e = 1 + b * eta, b - 1
+        nu = (ms_a + w_e) ** 2 / (ms_a**2 / df_a + w_e**2 / df_e)
+        df, joint = self._df(self._a_at_b(contr, 0), X, Z, eta)
+        assert joint and df[0] == min(int(np.floor(nu + 1e-6)), df_e)
+        assert df[0] < df_e or nu >= df_e
+
+    def test_pure_contrasts_keep_their_stratum_df(self):
+        X, Z, _ = self._balanced(3, 4)
+        eye = np.eye(X.shape[1])
+        assert self._df(eye[1], X, Z)[0][0] == 4
+        assert self._df(eye[2], X, Z)[0][0] == 12
+        assert self._df(eye[5], X, Z)[0][0] == 12
+
+    def test_power_is_between_conservative_and_sp_only(self):
+        X, Z, contr = self._balanced(3, 4)
+        p = {
+            m: contrast_power_sp(
+                self._a_at_b(contr, 0), np.array([3.0]), X, Z, 1.0, 1.0, 0.05,
+                df_method=m, htc_factor_cols=self.HTC,
+            ).power
+            for m in ("conservative", "auto", "sp_only")
+        }
+        assert p["conservative"] < p["auto"] < p["sp_only"]
+
+    def test_cell_means_coding_gives_the_same_df(self):
+        """Every column of an A:B cell-means model names B, so labels alone
+        would call the contrast sub-plot."""
+        X, Z, contr = self._balanced(3, 4)
+        b = len(contr)
+        a = (X[:, 1] > 0).astype(int)
+        cells = np.zeros((len(X), 1 + 2 * b))
+        cells[:, 0] = 1.0
+        cells[np.arange(len(X)), 1 + a * b + np.tile(np.arange(b), Z.shape[1])] = 1.0
+        L = np.zeros(1 + 2 * b)
+        L[1], L[1 + b] = -1.0, 1.0
+        from lattice_doe.split_plot import _satterthwaite_df, _within_plot_estimable
+        assert not _within_plot_estimable(L[None], cells, Z)[0]
+        ref = _satterthwaite_df(self._a_at_b(contr, 0)[None], X, Z, 1.0)
+        np.testing.assert_allclose(_satterthwaite_df(L[None], cells, Z, 1.0), ref, rtol=1e-6)
+
+    def test_joint_rows_do_not_hide_whole_plot_component(self):
+        """A at every level of B includes the pure A effect, so df is WP df,
+        however the rows are ordered."""
+        X, Z, contr = self._balanced(3, 4)
+        L = np.array([self._a_at_b(contr, k) for k in range(4)])
+        for rows in (L, L[::-1]):
+            df, joint = self._df(rows, X, Z)
+            assert joint and np.all(df == 4)
+
+    def test_saturated_whole_plot_stratum_raises(self):
+        X, Z, contr = self._balanced(1, 4)
+        with pytest.raises(ValueError, match="no error degrees of freedom"):
+            self._df(self._a_at_b(contr, 0), X, Z)
+
+    def test_design_search_reports_the_df_used(self):
+        L = np.array([[0.0, 2.0, 0.0, 2.0]])  # A from -1 to 1 at B = 1
+        res = find_optimal_design(
+            "~ A + B + A:B",
+            {"A": (-1.0, 1.0), "B": (-1.0, 1.0)},
+            PowerContrastConfig(L=L, delta=np.array([3.0]), sigma=1.0, power=0.8, max_n=80),
+            DesignOptions(
+                starts=1, max_iter=20, candidate_points=60, random_state=1,
+                split_plot=SplitPlotOptions(htc_factors=["A"], n_whole_plots=4, subplots_per_wp=4),
+            ),
+        )
+        rep = res["report"]
+        n_wp = rep["split_plot"]["n_whole_plots"]
+        assert rep["achieved_power"] >= 0.8 - 1e-2
+        assert n_wp - 2 <= rep["df_denom"] < rep["n"] - n_wp - 2

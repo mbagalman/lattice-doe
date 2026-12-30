@@ -1,6 +1,6 @@
 # api_server/routers/jobs.py
 # License: MIT
-"""Asynchronous design-job endpoints (UX-2).
+"""Asynchronous design-job endpoints.
 
 Long searches run in the background so callers can poll progress, cancel, or
 stream events instead of holding one request open for 30–120 s:

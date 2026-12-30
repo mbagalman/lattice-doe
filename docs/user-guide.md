@@ -13,7 +13,7 @@
 
 - [Part I — Foundations](#part-i--foundations)
   - [Chapter 1 — What this package does and why it matters](#chapter-1--what-this-package-does-and-why-it-matters)
-  - [Chapter 2 — Installation and project layout](#chapter-2--installation-and-project-layout)
+  - [Chapter 2 — Installation and imports](#chapter-2--installation-and-imports)
 - [Part II — Power Modes](#part-ii--power-modes)
   - [Chapter 3 — Linear contrasts: detecting a specific effect](#chapter-3--linear-contrasts-detecting-a-specific-effect)
   - [Chapter 4 — Global R²: testing whether the model explains variance](#chapter-4--global-r²-testing-whether-the-model-explains-variance)
@@ -184,17 +184,17 @@ The package provides seven ways to generate a design. They all call the same und
 
 **If you are embedding the package in a larger platform**, the REST API (Chapter 14) exposes all major functions as HTTP endpoints, making it straightforward to call from R, JavaScript, or any language with an HTTP client.
 
-**Choosing between interfaces for the same task** is mostly a question of convenience and team workflow. All interfaces share the same configuration parameters; there is no capability penalty for using the spreadsheet interfaces over the Python API for the features they support. Appendix C has a full feature-by-interface comparison table.
+**Choosing between interfaces for the same task** is mostly a question of convenience and team workflow. The spreadsheet interfaces give the same results as the Python API for the features they support, but they leave some out, such as feasibility constraints. Appendix C has a full feature-by-interface comparison table.
 
 > **Cross-reference:** The [README](../README.md) has concise parameter tables for every configuration class. The [Quick Start Guide](quickstart.md) covers the Python API and CLI from zero to a working design. The [Recipes](recipes.md) have copy-paste snippets for common tasks like criteria comparison, sensitivity analysis, augmentation, and split-plot designs. This guide builds on all three by explaining the reasoning behind the choices those documents ask you to make.
 
 ---
 
-### Chapter 2 — Installation and project layout
+### Chapter 2 — Installation and imports
 
 #### 2.1 Python version requirements
 
-The package requires **Python 3.10 or later**. It has been tested on Python 3.10, 3.11, 3.12, 3.13, and 3.14. It runs on Linux, macOS, and Windows.
+The package requires **Python 3.10 or later**. It has been tested on Python 3.10 through 3.15. It runs on Linux, macOS, and Windows.
 
 The four core runtime dependencies — `numpy`, `pandas`, `scipy`, and `patsy` — are installed automatically with the core package. All other dependencies are optional and installed only when you request a specific extras group (see section 2.3).
 
@@ -289,7 +289,7 @@ After installing, run a one-line smoke test to confirm the core package and its 
 python -c "import lattice_doe; print(lattice_doe.__version__)"
 ```
 
-This should print the current version string (e.g. `0.1.0`) without errors. If it fails, the most common causes are a missing dependency or a Python version below 3.10.
+This should print the current version string (e.g. `0.2.1`) without errors. If it fails, the most common causes are a missing dependency or a Python version below 3.10.
 
 To confirm the CLI is registered:
 
@@ -301,83 +301,26 @@ You should see the help text listing `--config`, `--template`, `--out`, `--dry-r
 
 ---
 
-#### 2.5 Project layout
+#### 2.5 Where to import from
 
-Understanding where things live helps when you want to inspect or extend the code, run the tests, or look up a function's implementation.
+Most of what you need is available directly from `lattice_doe`:
 
-```
-lattice_doe/        # core Python package — importable as `lattice_doe`
-│
-├── __init__.py           # public API surface: re-exports everything in __all__
-├── config.py             # dataclasses: PowerContrastConfig, PowerR2Config,
-│                         #   PowerGLMContrastConfig, DesignOptions, SplitPlotOptions,
-│                         #   ResponseSpec, MultiResponseOptions
-├── api.py                # primary entry points: find_optimal_design,
-│                         #   find_multiresponse_design
-├── analysis.py           # analytical utilities: power_curve_by_n, power_curve_by_effect,
-│                         #   power_sensitivity, min_detectable_effect, compare_criteria,
-│                         #   robustness_report, multiresponse_sensitivity, ...
-├── power.py              # per-mode power functions: contrast_power_sp, glm_contrast_power,
-│                         #   global_r2_power_sp, eval_response_power, combine_powers, ...
-├── power_curves.py       # power curve implementations + power_surface_2d
-├── iopt_search.py        # Fedorov exchange engine, multi-start orchestration, augment_design
-├── candidate.py          # candidate set construction: build_candidate, build_split_plot_candidate
-├── model_matrix.py       # Patsy wrapper: build_model_matrix
-├── allocation.py         # i_optimal_allocation
-├── contrasts.py          # contrast_from_scenarios
-├── split_plot.py         # GLS information matrix, whole-plot covariance utilities
-├── blocked.py            # blocked design utilities: balanced_block_sizes, build_blocked_design
-├── _request_builder.py   # internal shared config builder (not part of public API)
-│
-├── cli.py                # lattice command-line tool
-├── sheets.py             # Google Sheets interface: sheets_run, create_sheet_template
-├── excel_template.py     # Excel interface: excel_run, create_excel_template
-├── widgets.py            # Jupyter widgets UI: design_widget, DesignWidget
-├── report.py             # HTML/PDF report generation: generate_report
-│
-├── diag_metrics.py       # diagnostics: pure-NumPy metrics
-├── diag_plots.py         # diagnostics: matplotlib figures
-├── diag_export.py        # diagnostics: file export utilities
-├── diagnostics.py        # backward-compat re-export wrapper for diag_* modules
-├── design.py             # backward-compat re-export wrapper (split into candidate/iopt_search)
-│
-└── plot_backends.py      # matplotlib / plotly figure helpers
-
-lattice_doe/app/          # Streamlit web application (ships with the [app] extra)
-├── app.py                # entry point: `lattice-app`
-├── _launcher.py          # console-script launcher for the packaged app
-├── state.py              # shared session-state helpers
-├── components/           # reusable UI components (factor table, power params, charts)
-└── pages/
-    ├── 1_Factors.py      # Page 1: factor definition
-    ├── 2_Power_Config.py # Page 2: power mode and parameters
-    ├── 3_Run_Results.py  # Page 3: run the design, view results, download
-    └── 4_Analysis.py     # Page 4: power curves, sensitivity, MDE, criteria comparison
-
-lattice_doe/api_server/   # FastAPI REST API server (ships with the [server] extra)
-├── main.py               # app factory: `uvicorn lattice_doe.api_server.main:create_app --factory`
-├── serialization.py      # Pydantic request/response models
-├── errors.py             # exception handlers
-└── routers/
-    ├── design.py         # POST /design, POST /multiresponse_design
-    ├── power_curve.py    # POST /power_curve/by_n, POST /power_curve/by_effect
-    ├── sensitivity.py    # POST /sensitivity, POST /mde
-    ├── compare.py        # POST /compare_criteria
-    └── augment.py        # POST /augment
-
-docs/                     # user documentation
-├── README.md             # documentation map
-├── quickstart.md         # 10-minute getting-started guide
-├── recipes.md            # task-oriented code snippets
-├── user-guide.md         # this document
-└── DOE-Optimality-Criteria-Explained.md  # conceptual background on I/D/A criteria
-
-tests/                    # test suite (pytest)
+```python
+from lattice_doe import (
+    find_optimal_design, find_multiresponse_design, augment_design,
+    PowerContrastConfig, PowerR2Config, PowerGLMContrastConfig,
+    DesignOptions, SplitPlotOptions, ResponseSpec, MultiResponseOptions,
+)
 ```
 
-**Most public entry points are re-exported from `lattice_doe/__init__.py`.** Two submodules are also part of normal usage: `lattice_doe.contrasts` (for `contrast_from_scenarios` and `glm_contrast_from_scenarios`) and `lattice_doe.power_curves` (when you need the figure object returned alongside the data — the top-level wrappers return a DataFrame only).
+Two submodules are also part of normal use:
 
-The backward-compat wrappers (`design.py`, `diagnostics.py`) exist because those modules were previously monolithic and were split during a refactoring pass. They continue to work exactly as before; you do not need to update existing code that imports from them.
+| Import from | What for |
+|---|---|
+| `lattice_doe.contrasts` | `contrast_from_scenarios` and `glm_contrast_from_scenarios`, which build a contrast from two scenarios |
+| `lattice_doe.power_curves` | `power_curve_by_n` and `power_curve_by_effect` when you want the figure and summary values as well as the data. The versions of these two in `lattice_doe` return only a DataFrame (§19.2) |
+
+If you plan to work on the package itself, see [CONTRIBUTING.md](../CONTRIBUTING.md) for the source layout, tests, and development setup.
 
 ---
 
@@ -617,7 +560,7 @@ result = find_optimal_design(
 )
 ```
 
-The return value is a dict with four keys.
+The return value is a dict with four keys: `design_df`, `model_matrix`, `buckets_df`, and `report`.
 
 **`result["design_df"]`** is a DataFrame with `n` rows, one per experimental run. Each row gives the factor settings for that run:
 
@@ -1722,7 +1665,7 @@ Output:
 
 At n = 40, yield already exceeds 0.78 power but purity is still below 0.45. The combined (min) power curve is entirely driven by purity. This view is useful for communicating the run-count–power tradeoff to stakeholders: if the team can only afford 80 runs, the combined power drops to 0.72, and that shortfall lands entirely on purity.
 
-Pass `plot=True` to get an automatic line chart, or capture the DataFrame and build a custom Plotly or matplotlib figure (see Chapter 20 for plotting patterns).
+Pass `plot=True` to get an automatic line chart, or capture the DataFrame and build a custom Plotly or matplotlib figure (see Chapter 19 for plotting patterns).
 
 ---
 
@@ -1857,13 +1800,13 @@ Geometrically: A-optimal designs look similar to D-optimal in many standard sett
 
 #### 7.2 How the criteria appear in this package
 
-Every call to `find_optimal_design` (or `compare_criteria`) reports two criterion-level diagnostics in the result:
+Every call to `find_optimal_design` (or `compare_criteria`) reports three design-quality diagnostics in the result:
 
 | Diagnostic | Description |
 |------------|-------------|
 | `i_criterion` | The I-criterion value of the returned design, normalised to the candidate set size. Lower is better. |
-| `d_efficiency` | D-efficiency relative to the D-optimal design at the same n. A value of 1.0 means the design is D-optimal; lower values indicate that the design sacrifices D-efficiency to improve I or A. |
-| `condition_number` | Condition number of X'X. Very large values (> 1000) indicate near-collinearity in the model matrix, which makes individual coefficient estimates unreliable regardless of which criterion is used. |
+| `d_efficiency` | `det(X'X)^(1/p) / n`, capped at 1.0. Higher is better. It is an absolute measure, **not** a comparison with the D-optimal design: its largest attainable value depends on the formula and on the units of the factors, so use it to compare designs for the same formula and factors, not across problems. |
+| `condition_number` | Condition number of the model matrix X. Below 30 is good; very large values (> 1000) indicate near-collinearity in the model matrix, which makes individual coefficient estimates unreliable regardless of which criterion is used. |
 
 When you use `criterion="I"` (the default), the package minimises I-criterion and reports the resulting d_efficiency as a secondary measure. When you use `criterion="D"` or `criterion="A"`, the package minimises the corresponding objective and reports d_efficiency as before.
 
@@ -1888,8 +1831,8 @@ The `summary` DataFrame contains one row per criterion:
 | `n` | Minimum n achieving the target power under that criterion |
 | `achieved_power` | Statistical power of the returned design |
 | `elapsed_sec` | Wall-clock time for that criterion's search |
-| `condition_number` | Condition number of the returned design's X'X |
-| `d_efficiency` | D-efficiency of the returned design (1.0 = D-optimal at that n) |
+| `condition_number` | Condition number of the returned design's model matrix X |
+| `d_efficiency` | D-efficiency of the returned design, on the absolute scale described in §7.2 |
 
 The full design and report for each criterion are available in `comparison["results"]["I"]`, `["D"]`, and `["A"]`.
 
@@ -1935,16 +1878,16 @@ Output:
 
 ```
   criterion   n  achieved_power  elapsed_sec  condition_number  d_efficiency
-0         I  70        0.8030        42.60         51.0            0.4824
-1         D  71        0.8031        12.03         50.4            0.4822
-2         A  68        0.8000        33.77         24.6            0.4448
+0         I  70        0.8030        42.60          7.1            0.4824
+1         D  71        0.8031        12.03          7.1            0.4822
+2         A  68        0.8000        33.77          5.0            0.4448
 ```
 
 **Reading the table.**
 
 The three criteria produce nearly the same run count (68–71) for this model and power target. Any of the three would be a defensible choice on the basis of run count alone.
 
-The d_efficiency column tells a more nuanced story. All three designs have d_efficiency around 0.48, which means they are all about half as D-efficient as a pure D-optimal design at the same n would be. This is not a failure of the search — it is the expected consequence of the model structure. With an interaction term and a categorical factor, the I-optimal design already places runs at extreme Concentration values to support the interaction, and this extreme placement brings D-efficiency close to its maximum. There is little room left for the criteria to diverge.
+The d_efficiency column needs some care. The D-optimal design itself scores only 0.48. That is not a failure of the search: `d_efficiency` is an absolute measure (§7.2), and with 0/1 dummy coding for Catalyst and Concentration measured on 0–2, the highest value any design can reach is 0.50. What matters is the comparison down the column. The I-optimal design matches the D-optimal one, because both place runs at the extremes of Concentration to support the interaction, and the A-optimal design gives up about 8%.
 
 ---
 
@@ -1970,17 +1913,17 @@ Output:
 --- I-optimal (n=70) ---
   Concentration: min=0.002, median=1.931, max=1.999
   Catalyst: {'A': 35, 'B': 35}
-  I-criterion: 0.038824, condition_number: 51.0
+  I-criterion: 0.038824, condition_number: 7.1
 
 --- D-optimal (n=71) ---
   Concentration: min=0.002, median=1.930, max=1.999
   Catalyst: {'A': 35, 'B': 36}
-  I-criterion: 0.038281, condition_number: 50.4
+  I-criterion: 0.038281, condition_number: 7.1
 
 --- A-optimal (n=68) ---
   Concentration: min=0.002, median=0.069, max=1.999
   Catalyst: {'A': 40, 'B': 28}
-  I-criterion: 0.046790, condition_number: 24.6
+  I-criterion: 0.046790, condition_number: 5.0
 ```
 
 The I-optimal and D-optimal designs are nearly identical: both cluster the majority of runs at high Concentration (median ≈ 1.93) with a small fraction at near-zero, and both split Catalyst evenly (35/35 and 35/36). This is expected — for a model with an interaction term, I and D both benefit from the same extreme-Concentration strategy.
@@ -1989,10 +1932,10 @@ The A-optimal design is strikingly different:
 
 - **Reversed Concentration skew.** Median Concentration is 0.069 — most runs are at *low* Concentration. The design still uses the full range (min ≈ 0, max ≈ 2), but the balance is inverted relative to I and D.
 - **Unequal Catalyst allocation.** A-optimality assigns 40 runs to Catalyst A and only 28 to Catalyst B. This is not a mistake; it reflects A-optimality's coefficient-by-coefficient optimisation. The [Intercept] and Concentration coefficients are estimated with level A as the reference, so A-optimal allocates more runs there to tighten those specific variances.
-- **Lower condition number** (24.6 vs. 50–51). The A-optimal design produces a better-conditioned information matrix. This can be an advantage in settings where numerical precision or near-collinearity is a concern.
+- **Lower condition number** (5.0 vs. 7.1). All three are comfortably below 30, so none has a collinearity problem and the difference has no practical effect here.
 - **Higher I-criterion** (0.0468 vs. 0.0388). The A-optimal design is about 20% worse at minimising prediction variance. If the model will be used for response surface mapping, the A-optimal design will give noisier predictions in parts of the design region.
 
-The practical implication: for this study, if the goal is to predict yield across the full Concentration range (a response surface goal), I-optimal is the right choice. If the goal is purely hypothesis testing with good numerical properties, A-optimal achieves the same power at n = 68 (two fewer runs) with a better-conditioned matrix. The difference is small in absolute terms, but the structural differences in the design are meaningful.
+The practical implication: for this study, if the goal is to predict yield across the full Concentration range (a response surface goal), I-optimal is the right choice. If the goal is purely hypothesis testing, A-optimal reaches the target at n = 68 (two fewer runs). The difference is small in absolute terms, but the structural differences in the design are meaningful.
 
 ---
 
@@ -2031,7 +1974,7 @@ fig.update_layout(
 fig.show()  # interactive in Jupyter; use fig.write_html("comparison.html") to save
 ```
 
-For a side-by-side comparison of both n and d_efficiency, add a second trace on a secondary y-axis (see Chapter 20 for the full dual-axis pattern).
+For a side-by-side comparison of both n and d_efficiency, add a second trace on a secondary y-axis.
 
 ---
 
@@ -2227,13 +2170,16 @@ result = find_optimal_design(formula, factors, power_cfg, opts)
 |-----|------|-------------|
 | `"design_df"` | `DataFrame` | The run table: n rows × factor columns. Factor columns use the original names from the `factors` dict. |
 | `"buckets_df"` | `DataFrame` | Factor-level bucket counts. Each row is a unique combination of factor settings that appears at least once; the `count` column says how many times. |
+| `"model_matrix"` | `DataFrame` | The n × p model matrix the power calculation used, with parameter names as columns. Pass it to the analysis functions when the formula learns its coding from the data (§3.4). |
 | `"report"` | `dict` | Search metadata, power metrics, and diagnostics. See below. |
+
+Multi-response results also carry `"model_matrices"`, one matrix per response (§3.4). Ignore any key that starts with an underscore; those are internal.
 
 **`report` fields:**
 
 | Key | Type | Description |
 |-----|------|-------------|
-| `"n"` | `int` | Final run count (minimum n achieving target power). |
+| `"n"` | `int` | Final run count: the smallest n found that meets the target, or the best available if `target_met` is `False`. |
 | `"p"` | `int` | Total model parameter count (including block indicators if blocked). |
 | `"p_treat"` | `int` | Treatment-only parameter count (excluding block indicators). |
 | `"df_num"` | `int` | Numerator degrees of freedom for the F-test (number of rows in L). |
@@ -2241,6 +2187,10 @@ result = find_optimal_design(formula, factors, power_cfg, opts)
 | `"alpha"` | `float` | Significance level from the power config. |
 | `"target_power"` | `float` | Target power from the power config. |
 | `"achieved_power"` | `float` | Power of the returned design at the selected n. |
+| `"target_met"` | `bool` | `True` when the achieved power is at least the target minus `tol_power`. Check this before using a design. |
+| `"status"` | `str` | `"complete"` if the target was met, otherwise `"partial"`. |
+| `"termination_reason"` | `str` | Why the search stopped: `"target_reached"`, `"max_n"`, `"candidate_cap"` (the candidate set ran out of rows), or `"max_iter"`. |
+| `"tolerance_note"` | `str` or `None` | Set when the target counts as met but the achieved power is slightly below it. |
 | `"noncentrality_lambda"` | `float` | Noncentrality parameter λ for the final design. |
 | `"criterion"` | `str` | Optimality criterion used (`"I"`, `"D"`, or `"A"`). |
 | `"algo"` | `str` | Search algorithm used (`"fedorov"` or `"coordinate"`). |
@@ -2622,7 +2572,7 @@ design:
 
 # ── Output options ───────────────────────────────────────────────────────────
 output:
-  basename: design         # prefix for output file names
+  basename: design         # prefix for output file names (--out overrides this)
   excel: false             # also write a .xlsx workbook
 
 # ── Split-plot (optional; uncomment to activate) ─────────────────────────────
@@ -2724,7 +2674,7 @@ Exit code is 0 on success, non-zero on validation failure. This makes `--dry-run
 | Flag | Description |
 |------|-------------|
 | `--config PATH` | Path to the YAML or JSON config file. Required for design generation. |
-| `--out BASENAME` | Output file basename prefix (default: `design`). |
+| `--out BASENAME` | Output file basename prefix. Overrides `output.basename` in the config file. If neither is set, the prefix is `design`. |
 | `--template MODE` | Print a commented template to stdout and exit. Modes: `contrast`, `r2`, `glm-binomial`, `glm-poisson`. |
 | `--dry-run` | Validate and exit without running the search. |
 | `-v`, `--verbose` | Enable DEBUG-level logging. |
@@ -3001,7 +2951,7 @@ The Streamlit app provides the same I-optimal, power-assured design capability a
 
 - Power curves **by baseline** (`power_curve_by_baseline`) and **by whole-plot variance** (`power_curve_by_wp`) — the UI exposes power curves by n and by effect size only
 - **Multi-response power curves and sensitivity** — `power_curve_by_n_multiresponse` and `multiresponse_sensitivity` require the Python API (the UI notes this explicitly when a multi-response result is present)
-- **Feasibility constraints** via `constraint_func` (the callable form) — use `constraint_expr` (YAML string) for CLI or restrict to Python for callable constraints
+- **Feasibility constraints** via `constraint_func` (the callable form) — the app accepts only the string form, `constraint_expr`, on Page 2
 
 **The four-page flow.** The app is structured as a linear four-step wizard:
 
@@ -3140,7 +3090,7 @@ This page provides post-design analysis tools. It requires a completed run on Pa
 
 *Export configuration (top of page).* A **Download YAML config** button generates a CLI-compatible `config.yml` representing the current session state. This is the recommended bridge between the Streamlit UI and reproducible file-based pipelines: explore interactively in the UI, then export the YAML and commit it to version control for reproducibility.
 
-*F1 — Sensitivity analysis.* Sweeps σ (for contrast mode) or R² target (for R² mode) across a range, building a new design at each point and reporting achieved power. The resulting table is displayed and can be downloaded as CSV. The sweep runs the full design search at each point, so it can be slow for large `max_n`.
+*F1 — Sensitivity analysis.* Sweeps σ (for contrast mode) or R² target (for R² mode) across a range and reports the power of the Page 3 design at each value. The design itself is not rebuilt, so the sweep is fast. The resulting table is displayed and can be downloaded as CSV.
 
 *F2 — Minimum detectable effect (MDE).* Given a fixed design (the one returned on Page 3), reports the smallest effect size detectable at a specified power level. For contrast mode, MDE is expressed as a multiplier of the δ vector; for R² mode, as a minimum detectable R².
 
@@ -3296,7 +3246,7 @@ This confirms that the design is appropriately powered at the specified δ = 1.0
 
 *MDE.* Under **F2 · Minimum Detectable Effect**, set target power = 0.80 and click **Compute MDE**. The result reports the minimum detectable log-odds change on the current 139-run design — if the true effect is above this threshold, the study has ≥ 80% power to detect it.
 
-*Criteria comparison.* Under **F3 · Compare Optimality Criteria**, click **Run comparison**. For this GLM main-effects model, all three criteria (I, D, A) return similar n values with d_efficiency close to 1.0, confirming that the criterion choice is not material for this simple model structure.
+*Criteria comparison.* Under **F3 · Compare Optimality Criteria**, click **Run comparison**. For this GLM main-effects model, compare the n and power columns across the three criteria (I, D, A). If they are close, as is usual for a main-effects model, the choice of criterion is not material here.
 
 ---
 
@@ -3334,7 +3284,7 @@ The Excel interface requires `openpyxl` for reading and writing `.xlsx` files:
 pip install "lattice-doe[extras]"
 ```
 
-The `extras` group includes `openpyxl`, `xlsxwriter`, and the Google Sheets dependencies. If you only need Excel, `pip install openpyxl` also works.
+The `extras` group includes `openpyxl`, `xlsxwriter`, and `tqdm`. If you only need Excel, `pip install openpyxl` also works. Google Sheets needs the separate `sheets` extra (§12.2).
 
 ---
 
@@ -4448,10 +4398,9 @@ correct pattern for multi-worker deployments.
 
 **Note on parallelism inside the server**
 
-The `workers` field in `DesignOptionsModel` (see §14.5) is accepted but silently
-set to `None` inside the ASGI server. Process-pool executors conflict with
-Uvicorn's event loop. Use Uvicorn's own `--workers` flag for horizontal scaling
-instead.
+The API does not run parallel starts within a request. In `design_opts`, leave
+`workers` out or set it to `null` or `1`; any other value is rejected with a 422
+error. To handle more requests at once, use Uvicorn's own `--workers` flag.
 
 **Interactive API docs**
 
@@ -4466,9 +4415,10 @@ available at:
 
 #### 14.4 Available endpoints
 
-All endpoints accept and return JSON. Compute-heavy endpoints run in a
-background thread so the server remains responsive; wall-clock time for a
-design run is typically 10–120 seconds depending on complexity.
+All endpoints accept and return JSON, except the event stream noted below.
+Compute-heavy endpoints run in a background thread so the server remains
+responsive; a design run typically takes 10–120 seconds depending on complexity.
+If that is longer than your client or proxy will wait, submit the search as a job.
 
 | Method + path | Purpose |
 |---------------|---------|
@@ -4480,7 +4430,53 @@ design run is typically 10–120 seconds depending on complexity.
 | `POST /mde` | Minimum detectable effect for a fixed design |
 | `POST /compare_criteria` | Compare I, D, and A optimality criteria |
 | `POST /augment` | Augment an existing design with additional runs |
+| `POST /jobs/design` | Start a single-response search in the background |
+| `POST /jobs/multiresponse_design` | Start a multi-response search in the background |
+| `GET /jobs/{job_id}` | Job state, progress, and result |
+| `GET /jobs/{job_id}/events` | Progress as a stream of server-sent events |
+| `DELETE /jobs/{job_id}` | Cancel a job |
 | `GET /health` | Health check |
+
+**Running a long search as a job.** The two `POST /jobs/...` endpoints take the
+same body as `/design` and `/multiresponse_design`, but return at once with
+status 202 and a `job_id`. Poll the job until it finishes:
+
+```python
+import time
+import httpx
+
+BASE = "http://localhost:8000"
+payload = {
+    "formula": "~ 1 + Temp + Pressure",
+    "factors": {"Temp": [-1, 1], "Pressure": [-1, 1]},
+    "power_cfg": {"type": "contrast", "L": [[0, 1, 0]], "delta": [0.5], "sigma": 1.0},
+}
+
+submitted = httpx.post(f"{BASE}/jobs/design", json=payload)
+submitted.raise_for_status()
+job_url = BASE + submitted.json()["status_url"]
+
+while True:
+    job = httpx.get(job_url).json()
+    if job["state"] in ("done", "failed", "cancelled"):
+        break
+    time.sleep(2)
+
+if job["state"] == "done":
+    print(job["result"]["report"]["n"])   # same content as a /design response
+else:
+    print(job["state"], job["error"])
+```
+
+- `state` is `queued`, `running`, `done`, `failed`, or `cancelled`.
+- Cancelling takes effect at the search's next progress update, not instantly.
+- By default a server process runs two jobs at a time. Further submissions get a
+  503 response with a `Retry-After` header. Set `LATTICE_JOBS_MAX_CONCURRENT` to
+  change the limit.
+- Jobs are kept in memory. They are lost when the server restarts, and the oldest
+  finished ones are dropped once 128 are stored (`LATTICE_JOBS_MAX_RETAINED`).
+- With more than one Uvicorn worker, a job is visible only to the process that
+  accepted it, so polling may return 404. Run a single worker if you use jobs.
 
 ---
 
@@ -4502,6 +4498,16 @@ design_opts    object (optional)   Design generation options
 Continuous factors are encoded as a two-element JSON array `[low, high]`.
 Categorical factors are encoded as an array of strings `["level1", "level2"]`.
 In JSON, both are arrays — the API distinguishes them by element type.
+
+Two numbers are always read as a continuous range. For a categorical factor with
+numeric levels, such as a 0/1 flag, use the explicit form:
+
+```json
+{
+  "Flag": {"type": "categorical", "levels": [0, 1]},
+  "Temp": {"type": "continuous", "low": 20, "high": 80}
+}
+```
 
 **`power_cfg` — discriminated union on `"type"`**
 
@@ -4805,7 +4811,9 @@ uvicorn lattice_doe.api_server.main:create_app \
 ```
 
 Each Uvicorn worker is an independent process with its own Python interpreter.
-There is no shared state between workers — every request is stateless.
+Workers share no state. That makes no difference to ordinary requests, but
+background jobs (§14.4) can only be polled on the worker that accepted them, so
+run a single worker if you use the `/jobs` endpoints.
 
 ---
 
@@ -4894,13 +4902,17 @@ package provides three options through `SplitPlotOptions.df_method`:
 
 | `df_method` | Rule | When to use |
 |-------------|------|-------------|
-| `"auto"` | WP df for contrasts involving only WP factors; SP df for all others | Default — correct for most studies |
-| `"conservative"` | Always WP df (most conservative) | When in doubt, or when the contrast mixes WP and SP factors ambiguously |
+| `"auto"` | WP df for contrasts involving only WP factors; SP df for contrasts estimated within whole plots; a Satterthwaite df for contrasts that mix both | Default — suits most studies |
+| `"conservative"` | Always WP df (most conservative) | When you want a cautious sample size |
 | `"sp_only"` | Always SP df | Rarely correct; may be anti-conservative for WP contrasts |
 
-The classification uses the model-matrix column labels: a contrast row is
-classified as a WP contrast if every non-zero entry falls within a column that
-involves only HTC factors.
+A contrast is a WP contrast if every non-zero entry falls in a column that
+involves only HTC factors. It is an SP contrast if differences between runs in the
+same whole plot are enough to estimate it. Anything else mixes the two, for example
+a WP factor compared at one level of an SP factor, or two scenarios that differ in
+both kinds of factor. The Satterthwaite df for such a
+contrast depends on η and the design. It is rounded down and is never larger than
+the SP df.
 
 ---
 
@@ -4971,65 +4983,60 @@ power at each value, returning a DataFrame with columns `n_wp`, `n_total`,
 
 ```python
 from lattice_doe import power_curve_by_wp
-from lattice_doe.config import PowerContrastConfig, DesignOptions, SplitPlotOptions
+from lattice_doe.config import PowerContrastConfig, DesignOptions
+from lattice_doe.contrasts import contrast_from_scenarios
 
-sp_curve_opts = DesignOptions(
-    split_plot=SplitPlotOptions(
-        htc_factors=["OvenTemp", "FlourType"],
-        n_whole_plots=4,    # only used internally; wp_range overrides the sweep
-        eta=1.0,
-        df_method="auto",
-    ),
-    random_state=42,
-    starts=3,
+formula = "~ 1 + OvenTemp + FlourType + BakeTime + OvenTemp:BakeTime"
+factors = {
+    "OvenTemp":  (160, 200),
+    "FlourType": ["standard", "whole-wheat"],
+    "BakeTime":  (18, 30),
+}
+
+# Effect of baking 30 minutes instead of 18, with the oven at 180 °C
+L, delta = contrast_from_scenarios(
+    formula, factors,
+    {"OvenTemp": 180, "FlourType": "standard", "BakeTime": 18},
+    {"OvenTemp": 180, "FlourType": "standard", "BakeTime": 30},
+    sesoi=1.0,
 )
+power_cfg = PowerContrastConfig(L=L, delta=delta, sigma=1.0, power=0.80, max_n=80)
 
 curve_df = power_curve_by_wp(
-    formula="~ 1 + OvenTemp + FlourType + BakeTime + OvenTemp:BakeTime",
-    factors={
-        "OvenTemp":  (160, 200),
-        "FlourType": ["standard", "whole-wheat"],
-        "BakeTime":  (18, 30),
-    },
-    power_cfg=PowerContrastConfig(
-        L=[[0, 0, 0, 1, 0]],   # BakeTime main effect
-        delta=[0.5],
-        sigma=1.0,
-        power=0.80,
-        alpha=0.05,
-    ),
+    formula=formula,
+    factors=factors,
+    power_cfg=power_cfg,
     subplots_per_wp=4,
     htc_factors=["OvenTemp", "FlourType"],
     eta=1.0,
     wp_range=(4, 20),
     wp_points=9,
-    design_opts=sp_curve_opts,
+    design_opts=DesignOptions(starts=3, candidate_points=300, random_state=42),
 )
 
-print(curve_df[["n_wp", "n_total", "power"]].to_string(index=False))
+print(curve_df[["n_wp", "n_total", "power"]].round(3).to_string(index=False))
 ```
 
 The curve shows how power grows with WP count for the BakeTime sub-plot
-effect. A typical result for a two-factor split-plot model with η = 1
-(BakeTime tested against the SP error):
+effect, which is tested against the SP error:
 
 ```
- n_wp  n_total   power
-    4       16   0.271
-    6       24   0.403
-    8       32   0.522
-   10       40   0.623
-   12       48   0.708
-   14       56   0.776
-   16       64   0.830
-   18       72   0.873
-   20       80   0.905
+ n_wp  n_total  power
+    4       16  0.436
+    6       24  0.630
+    8       32  0.768
+   10       40  0.860
+   12       48  0.918
+   14       56  0.953
+   16       64  0.974
+   18       72  0.986
+   20       80  0.992
 ```
 
-The 80% power threshold is crossed between 14 and 16 whole plots (56–64
-total runs). The minimum WP count is the decision point you present to the
-team: *we need at least 15–16 oven setups to detect a half-standard-deviation
-BakeTime effect with 80% confidence.*
+The 80% power threshold is crossed between 8 and 10 whole plots (32–40 total
+runs); the search in §15.5 finds that 9 is enough. The minimum WP count is the
+decision point you present to the team: *we need 9 oven setups to detect a
+one-standard-deviation change in texture between 18 and 30 minutes of baking.*
 
 **Adding a Plotly visualisation**
 
@@ -5074,25 +5081,47 @@ Oven temperature and flour type require a batch pre-mix — they cannot be
 changed between individual loaves. BakeTime is set per loaf. The team plans
 4 loaves per oven setup (subplots_per_wp = 4).
 
-The primary objective is to detect a main effect of BakeTime (the most
-controllable and actionable factor) at 80% power, assuming σ = 1.0 (a
-half-standard-deviation effect, δ = 0.5).
+The primary objective is to detect the effect of baking time, the easiest factor
+to adjust. The team wants 80% power to detect a texture difference of 1.0 between
+18 and 30 minutes when the oven is at 180 °C, the middle of its range. They expect
+loaves from the same oven setup to vary with a standard deviation of σ = 1.0.
 
-**Step 1 — Check the formula's column layout**
+**Step 1 — State the effect as a contrast**
 
-With FlourType as a two-level categorical factor (reference = `"standard"`),
-the model matrix for `~ 1 + OvenTemp + FlourType + BakeTime + OvenTemp:BakeTime`
-has p = 5 columns:
+The model is `~ 1 + OvenTemp + FlourType + BakeTime + OvenTemp:BakeTime`. Because
+it includes the interaction, the effect of baking time depends on the oven
+temperature, so the comparison has to say which temperature it is for. Describe
+the two conditions and let `contrast_from_scenarios` work out `L`:
 
+```python
+from lattice_doe.contrasts import contrast_from_scenarios
+
+formula = "~ 1 + OvenTemp + FlourType + BakeTime + OvenTemp:BakeTime"
+factors = {
+    "OvenTemp":  (160, 200),
+    "FlourType": ["standard", "whole-wheat"],
+    "BakeTime":  (18, 30),
+}
+
+L, delta = contrast_from_scenarios(
+    formula, factors,
+    {"OvenTemp": 180, "FlourType": "standard", "BakeTime": 18},
+    {"OvenTemp": 180, "FlourType": "standard", "BakeTime": 30},
+    sesoi=1.0,
+)
+print(L)
+# [[   0.    0.    0.   12. 2160.]]
 ```
-0: Intercept
-1: FlourType[T.whole-wheat]
-2: OvenTemp
-3: BakeTime
-4: OvenTemp:BakeTime
-```
 
-The BakeTime main-effect contrast is therefore `L = [[0, 0, 0, 1, 0]]`.
+The columns are `Intercept`, `FlourType[T.whole-wheat]`, `OvenTemp`, `BakeTime` and
+`OvenTemp:BakeTime`. Going from 18 to 30 minutes adds 12 × the `BakeTime`
+coefficient plus 180 × 12 = 2160 × the interaction coefficient.
+
+> **A common mistake.** `L = [[0, 0, 0, 1, 0]]` looks like "the BakeTime effect",
+> but in a model with this interaction the `BakeTime` coefficient is the effect of
+> one extra minute when `OvenTemp` is 0 °C, far outside the experiment. The same
+> applies to any factor that appears in an interaction, unless the other factor is
+> coded so that 0 is a sensible reference value, such as the middle of its range.
 
 **Step 2 — Run the power-assured design**
 
@@ -5102,32 +5131,23 @@ from lattice_doe.config import (
     PowerContrastConfig, DesignOptions, SplitPlotOptions
 )
 
-result = find_optimal_design(
-    formula="~ 1 + OvenTemp + FlourType + BakeTime + OvenTemp:BakeTime",
-    factors={
-        "OvenTemp":  (160, 200),
-        "FlourType": ["standard", "whole-wheat"],
-        "BakeTime":  (18, 30),
-    },
-    power_cfg=PowerContrastConfig(
-        L=[[0, 0, 0, 1, 0]],   # BakeTime main effect
-        delta=[0.5],
-        sigma=1.0,
-        power=0.80,
-        alpha=0.05,
-    ),
-    design_opts=DesignOptions(
-        split_plot=SplitPlotOptions(
-            htc_factors=["OvenTemp", "FlourType"],
-            n_whole_plots=4,     # minimum; bisection searches upward
-            subplots_per_wp=4,
-            eta=1.0,
-            df_method="auto",
-        ),
-        random_state=42,
-        starts=5,
-    ),
+power_cfg = PowerContrastConfig(
+    L=L, delta=delta, sigma=1.0, power=0.80, alpha=0.05,
+    max_n=80,                    # at most 20 oven setups
 )
+opts = DesignOptions(
+    split_plot=SplitPlotOptions(
+        htc_factors=["OvenTemp", "FlourType"],
+        n_whole_plots=4,         # minimum; bisection searches upward
+        subplots_per_wp=4,
+        eta=1.0,
+        df_method="auto",
+    ),
+    starts=3,
+    candidate_points=300,        # keeps the run short; raise both for a final design
+    random_state=42,
+)
+result = find_optimal_design(formula, factors, power_cfg, opts)
 
 r = result["report"]
 sp = r["split_plot"]
@@ -5138,6 +5158,15 @@ print(f"n_total       : {r['n']}")
 print(f"achieved_power: {r['achieved_power']:.4f}")
 print(f"lambda        : {r['noncentrality_lambda']:.4f}")
 print(f"df_denom      : {r['df_denom']}")
+```
+
+```
+n_whole_plots : 9
+subplots_per_wp: 4
+n_total       : 36
+achieved_power: 0.8141
+lambda        : 8.8147
+df_denom      : 25
 ```
 
 The returned design is structured so that each block of 4 rows belongs to one
@@ -5159,54 +5188,43 @@ The `result["report"]["split_plot"]` dictionary contains the design structure:
 ```python
 # result["report"]["split_plot"] contains:
 # {
-#     "n_whole_plots": <int>,
-#     "subplots_per_wp": <int>,
+#     "n_whole_plots": 9,
+#     "subplots_per_wp": 4,
+#     "n_total": 36,
 #     "eta": 1.0,
 #     "htc_factors": ["OvenTemp", "FlourType"],
+#     "etc_factors": ["BakeTime"],
 #     "df_method": "auto"
 # }
 ```
 
 **Step 4 — Compare df_method choices**
 
-For this study, the BakeTime contrast is a pure SP contrast (BakeTime is an
-ETC factor). Under `df_method="auto"`, it receives SP denominator df.
-Switching to `"conservative"` would assign WP df instead, which is smaller and
-gives lower (more conservative) power. The difference matters most when WP df
-is small (few whole plots):
+The contrast involves BakeTime, which is an ETC factor, so `df_method="auto"` tests
+it with the SP denominator df. `"conservative"` uses the WP df instead, which is
+smaller and gives lower power for the same design:
 
 ```python
-# Compare power under different df_method assumptions at the same n
+from dataclasses import replace
+
 for method in ["auto", "conservative", "sp_only"]:
-    r2 = find_optimal_design(
-        formula="~ 1 + OvenTemp + FlourType + BakeTime + OvenTemp:BakeTime",
-        factors={
-            "OvenTemp":  (160, 200),
-            "FlourType": ["standard", "whole-wheat"],
-            "BakeTime":  (18, 30),
-        },
-        power_cfg=PowerContrastConfig(
-            L=[[0, 0, 0, 1, 0]], delta=[0.5],
-            sigma=1.0, power=0.80, alpha=0.05,
-        ),
-        design_opts=DesignOptions(
-            split_plot=SplitPlotOptions(
-                htc_factors=["OvenTemp", "FlourType"],
-                n_whole_plots=4,
-                subplots_per_wp=4,
-                eta=1.0,
-                df_method=method,
-            ),
-            random_state=42, starts=3,
-        ),
-    )
-    rr = r2["report"]
+    m_opts = replace(opts, split_plot=replace(opts.split_plot, df_method=method))
+    rr = find_optimal_design(formula, factors, power_cfg, m_opts)["report"]
     print(f"df_method={method:12s}  n_wp={rr['split_plot']['n_whole_plots']}  "
-          f"power={rr['achieved_power']:.4f}")
+          f"df={rr['df_denom']}  power={rr['achieved_power']:.4f}")
 ```
 
-The `"conservative"` result will return a larger n_whole_plots because the
-WP denominator df is small and the F-test critical value is higher.
+```
+df_method=auto          n_wp=9  df=25  power=0.8141
+df_method=conservative  n_wp=11  df=8  power=0.8205
+df_method=sp_only       n_wp=9  df=25  power=0.8141
+```
+
+Here `"auto"` is the right choice, and `"conservative"` would cost two extra oven
+setups. A comparison of two oven temperatures at a fixed baking time is different.
+It depends on differences between oven setups as well as within them, so `"auto"`
+gives it a smaller, Satterthwaite df. Avoid `"sp_only"` for that kind of contrast,
+because it overstates power.
 
 **Step 5 — CLI equivalent**
 
@@ -5222,16 +5240,19 @@ factors:
   BakeTime:  [18, 30]
 
 contrast:
-  L: [[0, 0, 0, 1, 0]]
-  delta: [0.5]
+  scenario_a: {OvenTemp: 180, FlourType: standard, BakeTime: 18}
+  scenario_b: {OvenTemp: 180, FlourType: standard, BakeTime: 30}
+  sesoi: 1.0
 
 alpha: 0.05
 power: 0.80
 sigma: 1.0
+max_n: 80
 
 design:
   random_state: 42
-  starts: 5
+  starts: 3
+  candidate_points: 300
   criterion: I
 
 split_plot:
@@ -5240,9 +5261,6 @@ split_plot:
   eta: 1.0
   subplots_per_wp: 4
   df_method: auto
-
-output:
-  basename: baking_sp
 ```
 
 ```bash
@@ -5253,43 +5271,54 @@ lattice --config baking_sp.yml --out ./output/baking_sp --html-report
 
 #### 15.6 η sensitivity — how the variance ratio assumption affects results
 
-The η parameter (σ²_wp / σ²_sp) is rarely known precisely in advance. It is
-common to try several values before running an experiment:
+The η parameter (σ²_wp / σ²_sp) is rarely known precisely in advance, so check
+how much your conclusions depend on it. `power_sensitivity` recalculates the power
+of a finished design over a range of η without repeating the search. Continuing
+from §15.5, compare the BakeTime effect with an effect of FlourType, which is hard
+to change:
 
 ```python
-print("eta sensitivity for BakeTime effect:")
-for eta in [0.5, 1.0, 2.0, 5.0]:
-    r3 = find_optimal_design(
-        formula="~ 1 + OvenTemp + FlourType + BakeTime + OvenTemp:BakeTime",
-        factors={
-            "OvenTemp":  (160, 200),
-            "FlourType": ["standard", "whole-wheat"],
-            "BakeTime":  (18, 30),
-        },
-        power_cfg=PowerContrastConfig(
-            L=[[0, 0, 0, 1, 0]], delta=[0.5],
-            sigma=1.0, power=0.80, alpha=0.05,
-        ),
-        design_opts=DesignOptions(
-            split_plot=SplitPlotOptions(
-                htc_factors=["OvenTemp", "FlourType"],
-                n_whole_plots=4,
-                subplots_per_wp=4,
-                eta=eta,
-                df_method="auto",
-            ),
-            random_state=42, starts=3,
-        ),
+from lattice_doe import power_sensitivity
+
+L_flour, delta_flour = contrast_from_scenarios(
+    formula, factors,
+    {"OvenTemp": 180, "FlourType": "standard",    "BakeTime": 24},
+    {"OvenTemp": 180, "FlourType": "whole-wheat", "BakeTime": 24},
+    sesoi=2.0,
+)
+flour_cfg = PowerContrastConfig(L=L_flour, delta=delta_flour, sigma=1.0, power=0.80)
+
+for name, cfg in [("BakeTime", power_cfg), ("FlourType", flour_cfg)]:
+    sens = power_sensitivity(
+        formula, factors, cfg, result["design_df"], design_opts=opts,
+        eta_range=(0.5, 5.0), eta_points=4,
     )
-    rr = r3["report"]
-    print(f"  eta={eta:4.1f}  n_wp={rr['split_plot']['n_whole_plots']:2d}  "
-          f"n={rr['n']:3d}  power={rr['achieved_power']:.4f}")
+    print(name)
+    print(sens["eta_sweep"][["eta", "power"]].round(3).to_string(index=False))
 ```
 
-As η increases, WP variance dominates more and you need more whole plots to
-detect the same effect. The SP factor effects become cheaper to detect (more
-within-group replication) while WP factor effects become more expensive. This
-asymmetry is the fundamental design challenge of split-plot experiments.
+```
+BakeTime
+ eta  power
+ 0.5  0.814
+ 2.0  0.814
+ 3.5  0.814
+ 5.0  0.814
+FlourType
+ eta  power
+ 0.5  0.813
+ 2.0  0.384
+ 3.5  0.253
+ 5.0  0.195
+```
+
+The BakeTime comparison is made within each oven setup, so differences between
+setups cancel out and η has no effect on its power. FlourType is compared between
+setups. Its power falls quickly as η rises, even though the effect is twice as
+large, and more loaves per setup would do little to help: it needs more setups.
+This asymmetry is the central trade-off in a split-plot design. Remember that
+`sigma` is the within-setup standard deviation, so a larger η here means more
+variation between setups, not less within them.
 
 **Practical guidance on η**
 
@@ -5754,8 +5783,8 @@ time, not at run time:
 - Names starting with `_`
 - Function calls other than the whitelisted math helpers
 
-This makes `constraint_expr` safe to store in YAML files, Sheets configurations,
-and Excel templates — it is never passed to `eval()` without validation.
+This makes `constraint_expr` safe to store in configuration files and
+to send over the REST API — it is never passed to `eval()` without validation.
 
 **YAML usage.** Exactly the same string goes in a YAML config:
 
@@ -5800,7 +5829,7 @@ It is called once per candidate point via `DataFrame.apply(constraint_func, axis
 | Use `constraint_expr` | Use `constraint_func` |
 |---|---|
 | Simple arithmetic or logical combinations of factor columns | Logic requiring Python objects, loops, or lookup tables |
-| Configs stored in YAML / Sheets / Excel | Code-only workflows |
+| Configs stored in YAML or sent to the REST API | Code-only workflows |
 | The expression reads naturally in a single line | Multi-step conditionals that span many lines |
 
 **Mutual exclusivity.** If both `constraint_expr` and `constraint_func` are provided,
@@ -6345,9 +6374,8 @@ It is the most informative single diagnostic because it shows both where the
 80% threshold is crossed and how quickly power saturates at high n.
 
 ```python
-from lattice_doe import (
-    power_curve_by_n, PowerContrastConfig, DesignOptions
-)
+from lattice_doe import PowerContrastConfig, DesignOptions
+from lattice_doe.power_curves import power_curve_by_n
 
 formula  = "A + B + A:B"
 factors  = {"A": (-1.0, 1.0), "B": (-1.0, 1.0)}
@@ -6366,6 +6394,11 @@ result = power_curve_by_n(
 )
 ```
 
+> **Two versions of this function.** Import it from `lattice_doe.power_curves`, as
+> above, to get the dict described here. The version in the top-level package
+> (`from lattice_doe import power_curve_by_n`) returns only the DataFrame, without
+> the figure or `target_n`. The same is true of `power_curve_by_effect` (§19.3).
+
 **Return value.** `power_curve_by_n` returns a dict:
 
 | Key | Type | Contents |
@@ -6381,9 +6414,9 @@ result = power_curve_by_n(
 | `n` | Sample size |
 | `power` | Achieved power at the I-optimal design of size n |
 | `lambda` | Noncentrality parameter λ |
-| `d_efficiency` | D-efficiency of the design (0–1; higher is better) |
+| `d_efficiency` | D-efficiency of the design (0–1; higher is better; see §7.2) |
 | `i_criterion` | I-criterion value (lower is better) |
-| `condition_number` | Condition number of X'X (large values warn of near-multicollinearity) |
+| `condition_number` | Condition number of the model matrix X (large values warn of near-multicollinearity) |
 
 For the example above:
 
@@ -6396,16 +6429,16 @@ print(result["data"].to_string())
 
 ```
     n     power     lambda  d_efficiency  i_criterion  condition_number
-0   5  0.0747   1.0796      0.8978     0.3961          1.986
-1   6  0.1090   1.3163      0.8739     0.3358          1.819
-2   8  0.1818   1.8152      0.9232     0.2320          1.202
-3  11  0.2764   2.4861      0.9016     0.1733          1.568
-4  14  0.3609   3.1423      0.8964     0.1354          1.330
-5  18  0.4607   3.9945      0.8883     0.1054          1.307
-6  24  0.5905   5.2902      0.8757     0.0795          1.316
-7  32  0.7227   6.9827      0.8594     0.0603          1.363
-8  42  0.8297   8.9359      0.8432     0.0464          1.417
-9  55  0.9137  11.4786      0.8284     0.0358          1.477
+0   5  0.0747   1.0796      0.8978     0.3961          1.409
+1   6  0.1090   1.3163      0.8739     0.3358          1.349
+2   8  0.1818   1.8152      0.9232     0.2320          1.096
+3  11  0.2764   2.4861      0.9016     0.1733          1.252
+4  14  0.3609   3.1423      0.8964     0.1354          1.153
+5  18  0.4607   3.9945      0.8883     0.1054          1.143
+6  24  0.5905   5.2902      0.8757     0.0795          1.147
+7  32  0.7227   6.9827      0.8594     0.0603          1.167
+8  42  0.8297   8.9359      0.8432     0.0464          1.190
+9  55  0.9137  11.4786      0.8284     0.0358          1.215
 ```
 
 > **Note: `target_n` vs. the solver's n.** `power_curve_by_n` evaluates n at the
@@ -6456,23 +6489,6 @@ The Plotly figure supports hover tooltips showing exact (n, power, λ) values an
 zoom/pan interactions, making it more useful than the static matplotlib version for
 exploratory work.
 
-**`analysis.power_curve_by_n` vs. `power_curves.power_curve_by_n`.**
-The package exposes a thin wrapper in `lattice_doe.analysis` that returns only
-the DataFrame (discarding the figure and `target_n`):
-
-```python
-from lattice_doe import power_curve_by_n   # returns DataFrame
-```
-
-Use the `analysis` version when you only need the data and don't want to manage the
-extra dict keys. Use `power_curves.power_curve_by_n` directly when you need the figure
-or the `target_n` key:
-
-```python
-from lattice_doe.power_curves import power_curve_by_n as pcbn
-result = pcbn(formula, factors, power_cfg, ...)   # returns full dict
-```
-
 ---
 
 #### 19.3 Power vs. effect size: `power_curve_by_effect`
@@ -6482,7 +6498,7 @@ It answers: *what is the minimum effect this design can detect at 80% power?*
 — the **minimum detectable effect (MDE)**.
 
 ```python
-from lattice_doe import power_curve_by_effect
+from lattice_doe.power_curves import power_curve_by_effect
 
 result = power_curve_by_effect(
     formula, factors,
@@ -6672,7 +6688,7 @@ multi_cfg = MultiResponseOptions(
             ),
         ),
     ],
-    power_combination="all",   # combined power = minimum of per-response powers
+    power_combination="min",   # combined power = minimum of per-response powers
 )
 
 df_multi = power_curve_by_n_multiresponse(
@@ -6691,9 +6707,9 @@ The `combined_power` column reflects the combination rule set in
 
 | Rule | `combined_power` definition |
 |---|---|
-| `"all"` | Minimum of per-response powers (every response must be powered) |
-| `"any"` | Maximum of per-response powers |
-| `"weighted"` | Weighted average using `ResponseSpec.weight` |
+| `"min"` (default) | Minimum of per-response powers (every response must be powered) |
+| `"product"` | Product of per-response powers (valid only when the responses are independent) |
+| `"weighted_mean"` | Weighted average using `ResponseSpec.weight` |
 
 **Identifying the bottleneck response.**
 The response whose power curve rises most slowly to the 80% threshold is the
@@ -7016,7 +7032,7 @@ multi_cfg = MultiResponseOptions(
             ),
         ),
     ],
-    power_combination="all",
+    power_combination="min",
 )
 
 df_ms = multiresponse_sensitivity(
@@ -7822,7 +7838,7 @@ the deployment options and the resource trade-offs involved.
 | Mode | When to use |
 |---|---|
 | **Python API** | Analysis scripts, notebooks, CI pipelines |
-| **CLI** (`iopt design ...`) | One-off command-line use; YAML-driven pipelines |
+| **CLI** (`lattice --config ...`) | One-off command-line use; YAML-driven pipelines |
 | **Streamlit app** (local) | Interactive exploration on your own machine |
 | **Jupyter Widgets** | In-notebook interactive UI |
 
@@ -7891,9 +7907,12 @@ The API is then available at:
 | `POST` | `/mde` | Minimum detectable effect |
 | `POST` | `/compare_criteria` | Compare I / D / A criteria |
 | `POST` | `/augment` | Augment an existing design |
+| `POST` | `/jobs/design`, `/jobs/multiresponse_design` | Run a long search in the background (§14.4) |
+| `GET` / `DELETE` | `/jobs/{job_id}` | Check or cancel a background job |
+| `GET` | `/jobs/{job_id}/events` | Stream a job's progress |
 | `GET` | `/health` | Health check |
 
-All endpoints accept JSON bodies with the same fields as the Python API.
+The `POST` endpoints accept JSON bodies with the same fields as the Python API.
 Constraint expressions (`constraint_expr`) are supported over HTTP;
 Python callables (`constraint_func`) are not serialisable and cannot be used.
 
@@ -7931,7 +7950,8 @@ UVICORN_WORKERS=4 docker compose up --build
 Each worker is an independent process with its own Python interpreter.
 Requests are distributed across workers by Uvicorn's process manager,
 so the server handles multiple simultaneous design requests without one
-blocking another.
+blocking another. The exception is background jobs: each worker keeps its own, so
+set `UVICORN_WORKERS=1` if you use the `/jobs` endpoints (§14.4).
 
 **Manual multi-worker start:**
 
@@ -7951,9 +7971,9 @@ These are two separate parallelism mechanisms:
 | `DesignOptions.workers` | Per-request, Python-level | Parallel multi-start Fedorov exchanges within a single design call |
 | Uvicorn `--workers` | Server-level | Parallel HTTP request handling across OS processes |
 
-Inside the ASGI event loop, `DesignOptions.workers` is **ignored** — spawning
-a `ProcessPoolExecutor` from within a Uvicorn worker conflicts with the event
-loop. Use Uvicorn's `--workers` flag for request-level parallelism on a server.
+The REST API accepts only `null` or `1` for `design_opts.workers` and rejects any
+other value with a 422 error. Use Uvicorn's `--workers` flag for request-level
+parallelism on a server.
 For Python-script use (outside a server), `DesignOptions.workers` works normally.
 
 **TLS and reverse proxy.**
@@ -7983,7 +8003,7 @@ under 30 seconds with `starts=5`. With `workers=4` and `starts=20`, the same
 compute is spread across 4 cores and completes in roughly the same wall time
 with a better-explored solution space.
 
-On a server running multiple simultaneous requests, leave `DesignOptions.workers=1`
+On a server running multiple simultaneous requests, leave `workers` unset
 and scale via Uvicorn `--workers` instead, so each request uses one CPU and all
 CPUs are available to serve different requests concurrently.
 
@@ -8005,8 +8025,8 @@ This guard is not needed on Linux (where the default process start method is
 `fork`) or when `workers=1`.
 
 **Memory.**
-The main memory cost is the candidate set. With `auto_candidate=True` (the
-default), the package estimates a candidate size proportional to p and the
+The main memory cost is the candidate set. With `auto_candidate=True`
+(off by default), the package estimates a candidate size proportional to p and the
 number of categorical cells, typically a few hundred to a few thousand rows.
 At 1 MB per 1 000-row DataFrame with modest p, memory is rarely an issue for
 standard designs. Watch memory when:
@@ -8022,14 +8042,17 @@ automatically to avoid over-provisioning.
 
 | Design type | n | starts | Approximate time |
 |---|---|---|---|
-| Simple 2-factor linear + interaction | 20–50 | 5 | < 10 s |
+| Simple 2-factor linear + interaction | up to 50 | 5 | 10 s – 2 min |
 | 3–4 factor quadratic | 30–80 | 5 | 10–60 s |
-| Split-plot (5 whole-plots × 4 sub-plots) | 20 | 5 | 30–90 s |
+| Split-plot (10–15 whole plots × 4 sub-plots) | 40–60 | 5 | several minutes |
 | Multi-response (2 responses) | 30–60 | 5 | 30–120 s |
 | Any of the above | — | 20–50 | 3–5× longer |
 
-These are indicative; actual times depend on hardware, NumPy/SciPy versions,
-and candidate set size.
+These are rough guides. Actual times depend on hardware, NumPy/SciPy versions,
+and above all on the candidate set size. For a quick first look, use a smaller
+candidate set and fewer starts, for example
+`DesignOptions(candidate_points=300, starts=2)`, then rerun with your normal
+settings before you commit to a design.
 
 ---
 
@@ -8077,7 +8100,7 @@ print("Columns:", col_names)
 | You have more terms than you actually need | Simplify the formula — remove high-order interactions that are not scientifically motivated |
 | You are building a screening design | Use a main-effects-only formula first; add interactions only if resources allow |
 
-The default `max_n` is 200. For most industrial screening designs this is sufficient. Raise it only if your formula genuinely has many parameters.
+The default `max_n` is 2000, so you will normally see this error only if you set a lower cap yourself.
 
 ---
 
@@ -8111,7 +8134,7 @@ A `NaN` power result means the design matrix was singular at that `n`, which typ
     from lattice_doe import PowerContrastConfig
     cfg = PowerContrastConfig(
         ...,
-        max_n=500,      # default is 200
+        max_n=5000,     # default is 2000
     )
     ```
 
@@ -8130,7 +8153,7 @@ A `NaN` power result means the design matrix was singular at that `n`, which typ
 
 4. **Check `tol_power`** — the default tolerance is 0.001. It is the shortfall the search accepts: a design whose power is at least `power − tol_power` is treated as meeting the target. Raising it (e.g. `tol_power=0.005`) lets a design that is just under the target count as converged; lowering it (e.g. `tol_power=1e-9`) makes the target strict, usually at the cost of one or two extra runs.
 
-If the warning appears even after raising `max_n` substantially, the issue is more likely a very low effect size or a high sigma. Use `min_detectable_effect` (Chapter 22) to check whether your target power is achievable at any realistic `n` before continuing to enlarge the search space.
+If the warning appears even after raising `max_n` substantially, the issue is more likely a very low effect size or a high sigma. Use `min_detectable_effect` (Chapter 21) to check whether your target power is achievable at any realistic `n` before continuing to enlarge the search space.
 
 ---
 
@@ -8166,7 +8189,7 @@ if __name__ == "__main__":
 
 Inside Jupyter notebooks, the guard is not needed because the notebook kernel manages the `__main__` namespace. The `if __name__ == "__main__":` pattern is only required in `.py` scripts run directly.
 
-Inside a REST API server (Chapter 24), the `workers` field of `DesignOptions` is silently ignored when the server is running inside an ASGI process. Use the `UVICORN_WORKERS` environment variable to scale API concurrency instead.
+Inside a REST API server (Chapter 24), `workers` must be left out of `design_opts` or set to `null` or `1`; anything else returns a 422 error. Use the `UVICORN_WORKERS` environment variable to scale API concurrency instead.
 
 ---
 
@@ -8372,7 +8395,7 @@ All classes are dataclasses. Instantiate them with keyword arguments. Required p
 
 ### A.1 `PowerContrastConfig`
 
-Used with `find_optimal_design` and the analysis functions for **contrast-based linear hypothesis tests**. See Chapters 3 and 6.
+Used with `find_optimal_design` and the analysis functions for **contrast-based linear hypothesis tests**. See Chapter 3.
 
 | Parameter | Type | Default | Description | Valid range |
 |---|---|---|---|---|
@@ -8407,7 +8430,7 @@ cfg = PowerContrastConfig(
 
 ### A.2 `PowerR2Config`
 
-Used for **global model F-tests** (is the full regression model significant?). See Chapter 7.
+Used for **global model F-tests** (is the full regression model significant?). See Chapter 4.
 
 | Parameter | Type | Default | Description | Valid range |
 |---|---|---|---|---|
@@ -8438,13 +8461,14 @@ cfg = PowerR2Config(
 
 ### A.3 `PowerGLMContrastConfig`
 
-Used for **GLM contrast tests** (logistic or Poisson regression). See Chapter 9.
+Used for **GLM contrast tests** (logistic or Poisson regression). See Chapter 5.
 
 | Parameter | Type | Default | Description | Valid range |
 |---|---|---|---|---|
 | `L` | `ndarray (q × p)` | — **required** | Contrast matrix (same semantics as `PowerContrastConfig.L`). | 2-D, no all-zero rows |
 | `delta` | `ndarray (q,)` or scalar | — **required** | Effect size on the **linear predictor scale**: log-odds difference (binomial) or log-rate difference (Poisson). | All non-zero |
 | `baseline` | `float` | — **required** | Mean on the **response scale** at the reference point (section 5.2). Binomial: probability ∈ (0, 1). Poisson: expected count > 0. | See description |
+| `reference` | `ndarray (p,)` or `None` | `None` | Model-matrix row where `baseline` applies, in the same column order as `L`. `None` uses the automatic reference point. See [Choosing the GLM reference](#choosing-the-glm-reference). | One finite value per column of `L` |
 | `weights` | `str` | `"alternative"` | Where the variance is evaluated for power: `"alternative"` (each run's expected response under the effect) or `"null"` (the baseline for every run; pre-0.2 behaviour). | `"alternative"`, `"null"` |
 | `family` | `str` | `"binomial"` | Distributional family. | `"binomial"` or `"poisson"` |
 | `link` | `str` or `None` | `None` | Link function. `None` selects the canonical link (`"logit"` for binomial, `"log"` for Poisson). | `"logit"`, `"log"`, or `None` |
@@ -8478,7 +8502,7 @@ cfg = PowerGLMContrastConfig(
 
 ### A.4 `DesignOptions`
 
-Controls candidate generation, the Fedorov exchange search, parallelism, blocking, split-plot structure, and feasibility constraints. Passed as the optional `design_opts` argument. See Chapters 2, 12, 13, and 14.
+Controls candidate generation, the Fedorov exchange search, parallelism, blocking, split-plot structure, and feasibility constraints. Passed as the optional `design_opts` argument. See §8.2, and Chapters 15–17 for split-plot, blocking, and constraints.
 
 #### Core search parameters
 
@@ -8486,7 +8510,7 @@ Controls candidate generation, the Fedorov exchange search, parallelism, blockin
 |---|---|---|---|---|
 | `random_state` | `int` | `123` | Global random seed. Must be a plain integer (not `bool`). | Any integer |
 | `criterion` | `str` | `"I"` | Optimality criterion: `"I"` (minimise average prediction variance), `"D"` (maximise `det(X'X)`), `"A"` (minimise `trace((X'X)⁻¹)`). | `"I"`, `"D"`, `"A"` |
-| `algo` | `str` | `"fedorov"` | Exchange algorithm: `"fedorov"` (row-swap exchange) or `"coordinate"` (coordinate-wise). | `"fedorov"`, `"coordinate"` |
+| `algo` | `str` | `"fedorov"` | Kept for compatibility. Both values run the same Fedorov exchange. | `"fedorov"`, `"coordinate"` |
 | `starts` | `int` | `5` | Number of independent random starts. The best result is returned. | `> 0` |
 | `max_iter` | `int` | `1000` | Maximum exchange iterations per start. | `> 0` |
 | `xtx_jitter` | `float` | `1e-8` | Diagonal regularisation for `(X'X)⁻¹` inversion. Increase if designs are near-singular. | `> 0` |
@@ -8532,7 +8556,7 @@ Controls candidate generation, the Fedorov exchange search, parallelism, blockin
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `split_plot` | `SplitPlotOptions` or `None` | `None` | Split-plot configuration. Setting this activates the two-stratum GLS power path. See §A.5 and Chapter 13. |
+| `split_plot` | `SplitPlotOptions` or `None` | `None` | Split-plot configuration. Setting this activates the two-stratum GLS power path. See §A.5 and Chapter 15. |
 
 #### Categorical pre-allocation (advanced)
 
@@ -8548,15 +8572,15 @@ Controls candidate generation, the Fedorov exchange search, parallelism, blockin
 
 ### A.5 `SplitPlotOptions`
 
-Nested inside `DesignOptions.split_plot`. Activates two-stratum (whole-plot / sub-plot) design generation and GLS power calculations. See Chapter 13.
+Nested inside `DesignOptions.split_plot`. Activates two-stratum (whole-plot / sub-plot) design generation and GLS power calculations. See Chapter 15.
 
 | Parameter | Type | Default | Description | Valid range |
 |---|---|---|---|---|
 | `htc_factors` | `list[str]` | — **required** | Names of the hard-to-change (whole-plot) factors. Must be a non-empty subset of the factor names passed to the API. | Non-empty, unique strings |
-| `n_whole_plots` | `int` | — **required** | Number of whole plots (outer randomisation units). | `≥ 2` |
+| `n_whole_plots` | `int` | — **required** | Smallest number of whole plots to consider. The search adds whole plots until the design meets the target power or reaches `max_n`. | `≥ 2` |
 | `eta` | `float` | `1.0` | Variance ratio `σ²_wp / σ²_sp`. `0` = equivalent to standard OLS. | `≥ 0` |
 | `subplots_per_wp` | `int` or `None` | `None` | Sub-plots per whole plot. `None` → auto-computed as `max(2, ceil(p / n_whole_plots) + 1)`. | `None` or `≥ 1` |
-| `df_method` | `str` | `"auto"` | Denominator degrees-of-freedom rule for power. `"auto"` classifies each contrast row as WP or SP; `"conservative"` always uses WP df; `"sp_only"` always uses SP df. | `"auto"`, `"conservative"`, `"sp_only"` |
+| `df_method` | `str` | `"auto"` | Denominator degrees-of-freedom rule for power. `"auto"` uses WP or SP df to suit each contrast row, and a Satterthwaite df for rows that mix both; `"conservative"` always uses WP df; `"sp_only"` always uses SP df. | `"auto"`, `"conservative"`, `"sp_only"` |
 | `criterion_ignore_vr` | `bool` | `False` | Use OLS criterion (ignore variance ratio) during design search. For comparison studies only; not recommended for production. | — |
 
 **Example.**
@@ -8638,26 +8662,26 @@ multi_cfg = MultiResponseOptions(
 
 ### A.8 Quick parameter cross-reference
 
-The table below maps the most frequently adjusted parameters to the chapter that explains them.
+The table below maps the most frequently adjusted parameters to the section that explains them.
 
-| Parameter | Class | Chapter |
+| Parameter | Class | Section |
 |---|---|---|
-| `L`, `delta` | `PowerContrastConfig`, `PowerGLMContrastConfig` | §3.3, §6.1 |
-| `sigma` | `PowerContrastConfig` | §3.4, §6.2 |
-| `r2_target` | `PowerR2Config` | §7.1 |
-| `baseline`, `family`, `link` | `PowerGLMContrastConfig` | §9.2 |
+| `L`, `delta` | `PowerContrastConfig`, `PowerGLMContrastConfig` | §3.1, §3.3, §5.3 |
+| `sigma` | `PowerContrastConfig` | §3.2 |
+| `r2_target` | `PowerR2Config` | §4.2 |
+| `baseline`, `family`, `link`, `reference` | `PowerGLMContrastConfig` | §5.2, §5.3 |
 | `alpha`, `power` | All power configs | §3.2 |
-| `max_n`, `tol_power`, `max_iter` | All power configs | §25.1, §25.2 |
-| `random_state` | `DesignOptions` | §15.1 |
-| `starts`, `workers` | `DesignOptions` | §15.2, §25.3 |
-| `criterion` | `DesignOptions` | §2.2 |
-| `auto_candidate` | `DesignOptions` | §25.2 |
-| `constraint_func`, `constraint_expr` | `DesignOptions` | §11.1 |
-| `n_blocks`, `block_sizes` | `DesignOptions` | §12.1 |
-| `split_plot` | `DesignOptions` | §13.1 |
-| `htc_factors`, `n_whole_plots`, `eta` | `SplitPlotOptions` | §13.2 |
-| `responses`, `power_combination` | `MultiResponseOptions` | §16.1 |
-| `sigma_joint` | `MultiResponseOptions` | §16.4 |
+| `max_n`, `tol_power`, `max_iter` | All power configs | §3.2, §25.1, §25.2 |
+| `random_state` | `DesignOptions` | §8.2, §23.1 |
+| `starts`, `workers` | `DesignOptions` | §8.2, §25.3 |
+| `criterion` | `DesignOptions` | Chapter 7 |
+| `auto_candidate` | `DesignOptions` | §8.2, §25.2 |
+| `constraint_func`, `constraint_expr` | `DesignOptions` | §17.2, §17.3 |
+| `n_blocks`, `block_sizes` | `DesignOptions` | §16.2 |
+| `split_plot` | `DesignOptions` | §15.1, §15.3 |
+| `htc_factors`, `n_whole_plots`, `eta` | `SplitPlotOptions` | §15.3 |
+| `responses`, `power_combination` | `MultiResponseOptions` | §6.2, §6.3 |
+| `sigma_joint` | `MultiResponseOptions` | §6.3 |
 
 ---
 
@@ -8683,7 +8707,7 @@ All three criteria are lower-is-better and are minimised by the same underlying 
 
 #### The exchange loop
 
-The algorithm (`_fedorov_exchange_single` in `iopt_search.py`) proceeds as follows:
+The algorithm proceeds as follows:
 
 1. **Initialise.** Sample `n` rows uniformly at random from the candidate set without replacement. This is the initial design `X_d`.
 
@@ -8712,9 +8736,9 @@ The algorithm (`_fedorov_exchange_single` in `iopt_search.py`) proceeds as follo
 
 #### Multiple starts
 
-Because the exchange algorithm is a local search, it can converge to different local optima from different starting points. The wrapper `_optimal_indices_from_X` runs `starts` independent instances of the single-start loop, each seeded with `random_state + k × 1337`, and returns the design with the best criterion score.
+Because the exchange algorithm is a local search, it can converge to different local optima from different starting points. The package runs `starts` independent instances of the single-start loop, each seeded with `random_state + k × 1337`, and returns the design with the best criterion score.
 
-For parallel execution (`workers > 1`), the function `_one_start_worker` is submitted to a `ProcessPoolExecutor`. Each worker runs a single start independently and returns its `(idx, score)` pair. The parent process selects the best score.
+With `workers > 1` the starts run in separate processes, and the best result is kept in the same way.
 
 #### Notes on convergence
 
@@ -8861,15 +8885,17 @@ The split-plot ANOVA has two error strata:
 - **Whole-plot stratum.** Tests on HTC (whole-plot) factors use the whole-plot error. `df_wp = n_wp − rank(X_wp)` where `X_wp` is the sub-matrix of `X` restricted to HTC-factor columns, one representative row per whole plot.
 - **Sub-plot stratum.** Tests on ETC (sub-plot) factors or interactions that involve ETC factors use the sub-plot error. `df_sp = n − n_wp − (rank(X) − rank(X_wp))`.
 
+Some contrasts carry both errors, such as an HTC factor compared at one level of an ETC factor. Their df comes from the Satterthwaite approximation `2v² / (g' A g)`, where `v` is the contrast variance, `g` its gradient with respect to `(σ²_wp, σ²_sp)`, and `A` the inverse REML information matrix of those two variances.
+
 The `df_method` parameter controls how each contrast row is assigned to a stratum:
 
 | `df_method` | Rule |
 |---|---|
-| `"auto"` | Classify each contrast row: if every non-zero entry falls in an HTC column, use `df_wp`; otherwise use `df_sp`. |
+| `"auto"` | Classify each contrast row: if every non-zero entry falls in an HTC column, use `df_wp`; if within-plot variation is enough to estimate it, use `df_sp`; otherwise use the Satterthwaite df, rounded down and capped at `df_sp`. |
 | `"conservative"` | Always use `df_wp` (never anti-conservative). |
-| `"sp_only"` | Always use `df_sp` (may overstate power for pure HTC contrasts). |
+| `"sp_only"` | Always use `df_sp` (may overstate power for any contrast that involves whole-plot error). |
 
-**Limitation.** The df assignment uses a stratum-classification heuristic, not a full Satterthwaite or Kenward-Roger approximation. For balanced designs with a single variance component `η` this gives exact denominator df. For unbalanced designs or more complex variance structures the result is approximate. Use `df_method="conservative"` when in doubt.
+**Limitation.** Contrasts within one stratum use that stratum's nominal df, and contrasts that mix strata use Satterthwaite. This is not a full Kenward-Roger correction, so results for strongly unbalanced designs are approximate; use `df_method="conservative"` when in doubt.
 
 ---
 
@@ -8945,7 +8971,7 @@ G\*Power 3.1 (Faul et al., 2007) implements the same F-test power tables and is 
 
 ## Appendix C — Interface comparison table
 
-Every interface in this package calls the same underlying engine and supports the same configuration parameters. The choice between them is about workflow fit, not capability. This appendix maps each feature to each interface so you can pick the right tool for your situation and know in advance what you will not find there.
+Every interface in this package calls the same underlying engine, but not every interface exposes every feature. This appendix maps each feature to each interface so you can pick the right tool for your situation and know in advance what you will not find there.
 
 ---
 
@@ -8963,7 +8989,7 @@ Every interface in this package calls the same underlying engine and supports th
 | Multi-response | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
 | Split-plot | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
 | Blocking | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
-| Feasibility constraints | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
+| Feasibility constraints | ✓ | ✓ | ✓ | — | — | ✓ | ✓ |
 | **Analysis functions** | | | | | | | |
 | Power curves | ✓ | — | ✓ | — | — | ✓ | ✓ |
 | Sensitivity analysis | ✓ | — | ✓ | — | — | — | ✓ |
@@ -9018,7 +9044,7 @@ Install extra: `pip install "lattice-doe[app]"`.
 
 The Excel interface uses a workbook with a single `Config` sheet organised into sentinel sections (`[SETTINGS]`, `[CONTRAST]`, `[FACTORS]`, and optionally `[RESPONSES]`). A Python call to `excel_run` reads the `Config` sheet, runs the design, and writes the `Results`, `Design`, `Buckets`, and `ModelMatrix` sheets back into the same workbook. Generate a blank template with `create_excel_template`.
 
-Excel supports all design types but not the post-design analysis functions. There is no report output — results are written directly to the workbook. The file must not be open in Excel when `excel_run` is called on Windows.
+Excel supports all design types, but not feasibility constraints or the post-design analysis functions. There is no report output — results are written directly to the workbook. The file must not be open in Excel when `excel_run` is called on Windows.
 
 Best for: teams with an Excel-first workflow, stakeholders who want to specify factors and review results in a familiar tool.
 
@@ -9028,7 +9054,7 @@ Install extra: `pip install "lattice-doe[extras]"` for `openpyxl`.
 
 #### Google Sheets interface
 
-The Sheets interface uses the same sentinel-based `Config` sheet layout (`[SETTINGS]`, `[CONTRAST]`, `[FACTORS]`, `[RESPONSES]`), same parameter set, and same result write-back (`sheets_run` / `create_sheet_template`). The difference is that the workbook lives in Google Drive, so multiple collaborators can fill in the template simultaneously and access results without file transfers.
+The Sheets interface uses the same sentinel-based `Config` sheet layout (`[SETTINGS]`, `[CONTRAST]`, `[FACTORS]`, `[RESPONSES]`), same parameter set (so no feasibility constraints), and same result write-back (`sheets_run` / `create_sheet_template`). The difference is that the workbook lives in Google Drive, so multiple collaborators can fill in the template simultaneously and access results without file transfers.
 
 Authentication uses either a service account JSON key (automated/CI use) or OAuth2 browser flow (interactive use). The spreadsheet must be shared with the service account's email address.
 
@@ -9040,7 +9066,7 @@ Install extra: `pip install "lattice-doe[sheets]"` for `gspread` and `google-aut
 
 #### Jupyter Widgets
 
-The Widgets interface renders an interactive form inside a Jupyter notebook cell using `ipywidgets`. It supports contrast mode, R² mode, and power-curve-by-n analysis. GLM mode, multi-response, split-plot, blocking, constraints, sensitivity analysis, MDE, and criteria comparison are not available through the widget form — use the Python API directly for those.
+The Widgets interface renders an interactive form inside a Jupyter notebook cell using `ipywidgets`. It supports contrast mode, R² mode, and power-curve-by-n analysis. GLM mode, multi-response, split-plot, blocking, sensitivity analysis, MDE, and criteria comparison are not available through the widget form — use the Python API directly for those.
 
 The widget is useful for users who work primarily in notebooks and want a guided form rather than typing configuration objects by hand. The form state can be extracted as a `DesignOptions` / power-config pair and passed on to the Python API for further processing.
 
@@ -9050,7 +9076,7 @@ Chapter references: §13 (Widgets).
 
 #### REST API
 
-The REST API exposes the package's core functions as HTTP endpoints at a running `uvicorn` server. All endpoints accept JSON bodies and return JSON responses. Clients in R, JavaScript, Julia, or any language with an HTTP library can use the API without a Python environment.
+The REST API exposes the package's core functions as HTTP endpoints at a running `uvicorn` server. Endpoints use JSON. Clients in R, JavaScript, Julia, or any language with an HTTP library can use the API without a Python environment.
 
 Available endpoints:
 
@@ -9064,9 +9090,12 @@ Available endpoints:
 | `/mde` | POST | `min_detectable_effect` |
 | `/compare_criteria` | POST | `compare_criteria` |
 | `/augment` | POST | `augment_design` |
+| `/jobs/design`, `/jobs/multiresponse_design` | POST | The same searches, run in the background (§14.4) |
+| `/jobs/{job_id}` | GET, DELETE | Check or cancel a background job |
+| `/jobs/{job_id}/events` | GET | Stream a job's progress |
 | `/health` | GET | Server health check |
 
-The API does not generate HTML or PDF reports; report generation is a server-side file-system operation and is intentionally excluded from the HTTP interface. The `workers` field in `DesignOptions` is silently ignored inside an ASGI process — use `UVICORN_WORKERS` to scale server concurrency instead.
+The API does not generate HTML or PDF reports; report generation is a server-side file-system operation and is intentionally excluded from the HTTP interface. `design_opts.workers` must be `null` or `1`; use `UVICORN_WORKERS` to scale server concurrency instead.
 
 Best for: integration with non-Python platforms, shared design services, microservice architectures.
 

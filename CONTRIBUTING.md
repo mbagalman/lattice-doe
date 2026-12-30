@@ -90,6 +90,9 @@ the `gates` job of `.github/workflows/ci.yml` and compares against
 - Comments referencing ticket IDs (`SR-28`, `UX-57`, `TD-9`, …) are
   deliberate provenance pointing into `dev/ENHANCEMENTS.md` —
   keep them; they have repeatedly been what made later bugs diagnosable.
+  Keep them to `#` comments and private docstrings. Users see public docstrings,
+  REST schema descriptions, app text and everything in `docs/`, so ticket IDs do
+  not belong there (`tests/test_public_docs.py` checks this).
 - New call sites of the design builder pass `factors=` and never derive
   categorical columns locally (see the TD-9 note in `ENHANCEMENTS.md`).
 
@@ -112,7 +115,7 @@ the `gates` job of `.github/workflows/ci.yml` and compares against
 - Run the fast suite and the three gates locally before opening the PR.
 - If your change closes a ledgered finding, update its row in
   `dev/ENHANCEMENTS.md` with the evidence.
-- CI must be fully green — all four Python versions, gates, and the wheel
+- CI must be fully green — every supported Python version, gates, and the wheel
   smoke-install.
 
 ## Where things live
@@ -125,3 +128,19 @@ the `gates` job of `.github/workflows/ci.yml` and compares against
 | `tests/` | the suite (~1,880 tests incl. slow) |
 | `docs/` | user documentation: quickstart, recipes, full user guide |
 | `dev/` | internal maintainer notes: roadmap (`ENHANCEMENTS.md`), ticket register (`lattice-doe-tickets.md`), review memos |
+
+Main modules in `lattice_doe/`:
+
+| Module | What |
+|---|---|
+| `api.py` | `find_optimal_design`, `find_multiresponse_design` |
+| `config.py` | configuration dataclasses and constraint validation |
+| `power.py`, `power_curves.py`, `analysis.py` | power calculations, curves and surfaces, sensitivity / MDE / criteria comparison |
+| `iopt_search.py`, `candidate.py`, `allocation.py`, `model_matrix.py` | exchange search, candidate sets, categorical allocation, Patsy wrapper |
+| `contrasts.py`, `split_plot.py`, `blocked.py` | scenario contrasts, split-plot GLS, blocking |
+| `_request_builder.py` | shared config translation for the CLI, spreadsheets and app |
+| `cli.py`, `sheets.py`, `excel_template.py`, `widgets.py` | CLI, Google Sheets, Excel and Jupyter interfaces |
+| `report.py`, `diag_*.py`, `plot_backends.py` | reports, diagnostics, plots |
+| `progress.py` | progress events and cancellation |
+| `design.py`, `diagnostics.py` | re-export wrappers kept so older imports still work |
+| `api_server/` | `main.py` (app factory), `models/` (Pydantic schemas), `routers/` (endpoints), `serialization.py`, `jobs.py` (background jobs) |

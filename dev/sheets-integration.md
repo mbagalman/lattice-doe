@@ -1004,7 +1004,7 @@ class TestParseConfigSheet:
    | 16 | Google Sheets integration | `sheets.py` (new), `__init__.py`, `pyproject.toml`, `cli.py`, `tests/test_sheets.py` | Bidirectional connector: `sheets_run()` reads Config sheet (factors, formula, power config) and writes Design/Results/Buckets back. `create_sheet_template()` creates a starter spreadsheet. Soft gspread dep (`[sheets]` extras). `--sheets URL` CLI flag. ~34 new tests. |
    ```
 
-2. **`docs/planning/sheets-integration.md`** (this file) — update all ticket
+2. **`dev/sheets-integration.md`** (this file) — update all ticket
    statuses to Done and set `Progress: 8 / 8 tickets done. ✅`.
 
 3. **`README.md`** — add a brief "Google Sheets" subsection under the

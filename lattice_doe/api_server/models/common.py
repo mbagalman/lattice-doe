@@ -34,7 +34,7 @@ FactorCategorical = List[str]
 
 
 class ContinuousFactorModel(BaseModel):
-    """Explicit continuous factor spec (UX-5)."""
+    """Explicit continuous factor spec."""
 
     type: Literal["continuous"]
     low: float
@@ -43,7 +43,7 @@ class ContinuousFactorModel(BaseModel):
 
 
 class CategoricalFactorModel(BaseModel):
-    """Explicit categorical factor spec (UX-5).
+    """Explicit categorical factor spec.
 
     Levels may be numeric — the discriminated form is the only way to express
     a numeric-coded category such as ``[0, 1]`` unambiguously over HTTP.
@@ -70,7 +70,7 @@ FactorSpec = Union[
 
 
 class StrictRequestModel(BaseModel):
-    """Base for all REST request models (UX-4).
+    """Base for all REST request models.
 
     ``extra="forbid"`` turns unknown fields — misspellings like ``strats``
     or unsupported options — into a 422 naming the offending key, instead
@@ -225,7 +225,8 @@ class SplitPlotOptionsModel(StrictRequestModel):
         "auto",
         description=(
             "Denominator-df assignment for contrast power: "
-            "'auto' classifies WP vs SP contrasts; "
+            "'auto' uses WP df for whole-plot contrasts, SP df for sub-plot contrasts "
+            "and a Satterthwaite df for contrasts that mix both; "
             "'conservative' always uses WP df; "
             "'sp_only' always uses SP df."
         ),
@@ -264,7 +265,7 @@ class DesignOptionsModel(StrictRequestModel):
         None,
         description=(
             "Parallel random starts are not supported inside the ASGI "
-            "server; only null or 1 (serial) are accepted (UX-4). Use "
+            "server; only null or 1 (serial) are accepted. Use "
             "Uvicorn's --workers flag for horizontal scaling."
         ),
     )
@@ -382,8 +383,8 @@ class MatrixSplitModel(BaseModel):
 
     JSON object member order is not contractual, so rows-as-records can
     silently permute coefficients under a valid round trip (sort_keys=True);
-    a positionally applied contrast then tests a different coefficient
-    (UX-64). JSON arrays preserve order, so columns travel as an array and
+    a positionally applied contrast then tests a different coefficient.
+    JSON arrays preserve order, so columns travel as an array and
     rows as arrays aligned to it.
     """
 

@@ -475,8 +475,10 @@ class SplitPlotOptions:
         How to assign denominator degrees of freedom for power calculations.
 
         * ``"auto"`` — classify each contrast row as whole-plot (WP) or
-          sub-plot (SP) based on which factors it involves; use WP df for
-          pure-WP contrasts and SP df for all others.
+          sub-plot (SP); use WP df for pure-WP contrasts and SP df for
+          contrasts estimable within whole plots. Contrasts that mix both,
+          such as a WP factor compared at one level of an SP factor, get a
+          Satterthwaite df, capped at the SP df.
         * ``"conservative"`` — always use WP df (never anti-conservative;
           recommended when in doubt).
         * ``"sp_only"`` — always use SP df (may be anti-conservative for
