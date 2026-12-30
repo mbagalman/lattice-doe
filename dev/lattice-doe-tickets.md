@@ -10,6 +10,7 @@ estimates. Unmarked proposals remain uncommitted.
 |---|---|
 | 0.2.1 | 003C, 040, 043, 044 and the search warning from PR #24. 045 verified separately. |
 | 0.2.2 | Split-plot df for mixed contrasts, CLI `--out` precedence and the docs revision (PR #25). |
+| Soon | 063 speed up the `glm-poisson` starter template |
 | Next design work | 014 user candidates, 016 resampling, 017 adequacy, 015 model explanations, 041 split-plot curves |
 | Validation and docs | 006B–D regression and reference fixtures, 023 simulation, 011A hosted API documentation |
 | Deferred | 042 weighted GLM search covers the outstanding search work in 025 and GL-10/11. |
@@ -1414,6 +1415,15 @@ These proposals are uncommitted. Each entry describes the work and how to verify
 ### TICKET-062 — Review the power tolerance default
 
 **Decision · Unscheduled.** Compare run counts for the existing 0.001 tolerance and a strict threshold across representative models. Document the choice and migration impact before changing any default.
+
+### TICKET-063 — Speed up the glm-poisson starter template
+
+**CLI · Soon · about 0.25 day.** Ledger ID RL-15. The file printed by `lattice --template glm-poisson` reaches its power target but took 361 s to run unedited (one local run, 2026-12-30). That is too slow for a first example.
+
+- Try the change made to `glm-binomial` in 0.2.2 (PR #26): `candidate_points: 200`, `cand_min: 200`, `cand_max: 1000`. That template now takes about 30 s, but its effect and model changed too, so measure Poisson separately.
+- Check what `baseline: 2.0` refers to. The template has the same `low`/`high` coding and A:B interaction that kept the binomial baseline from applying to scenario A. Consider control/treatment levels and a main-effects model.
+- Fix the commented-out `L`, which tests the B slope at the reference level of A rather than the scenario comparison.
+- **Done when:** the unedited template reaches 80% power in about 30 s, and a slow test covers it, like `test_glm_binomial_template_reaches_target` in `tests/test_cli.py`.
 
 ## Recommendations not adopted (or where I'd diverge from the source review)
 

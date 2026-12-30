@@ -579,12 +579,13 @@ checkout A/B test) against `master` at `436a856`. Released as 0.1.2, 0.1.3 and 0
 
 ### Open
 
-Full ticket text for each is in `lattice-doe-tickets.md` (TICKET-040 to TICKET-045).
+Full ticket text for each is in `lattice-doe-tickets.md` (TICKET-040 to TICKET-045, and TICKET-063).
 
 | ID | Priority | Item | Notes | Est. |
 |---|---|---|---|---|
 | RL-8 (TICKET-041) | **P2** | **Split-plot support in the design-building power curves.** `power_curve_by_n`, `power_curve_by_effect`, `power_surface_2d`, `power_curve_by_n_multiresponse` and `multiresponse_sensitivity` build completely randomized designs and only warn when `split_plot` is set. | `power_curve_by_wp` covers the by-size question today. A real fix builds split-plot designs at each point and uses `contrast_power_sp`. | 2–3 d |
 | RL-9 (TICKET-042) | **P3** | **Weighted design search for GLM (GL-10/GL-11).** The search still selects designs by the unweighted I/D/A criterion and evaluates them with the RL-6 power. Reported power is correct for the design returned; the design is not re-optimised for unequal weights (for an A/B test the optimum allocation is slightly unequal). | Ticket text in `glm-support-ticket-pack.md`. Status there is "deferred"; local working notes had listed GL-10/11 as completed, which was wrong. | 4–6 d |
+| RL-15 (TICKET-063) | **P3** | **Speed up the `glm-poisson` starter template (soon).** It reaches its target but took 361 s unedited on 2026-12-30; `glm-binomial` takes about 30 s since 0.2.2. | Try the same smaller candidate set, and check that its baseline and commented-out `L` match the scenarios. | 0.25 day |
 
 ---
 
