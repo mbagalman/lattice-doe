@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Split-plot power with `df_method="auto"` (the default) was overstated for
+  contrasts that mix whole-plot and sub-plot error, such as a hard-to-change
+  factor compared at one level of an easy-to-change factor, or scenarios that
+  change both kinds of factor at once. They were tested with
+  the full sub-plot df and now use a Satterthwaite df. Affected studies will
+  report lower power or need more whole plots, so rerun them. Contrasts on
+  hard-to-change factors alone, and effects of easy-to-change factors, are
+  unchanged in ordinary designs.
+
+### Changed
+
+- CLI: `--out` now overrides `output.basename` in the config file. Previously
+  the config value won and `--out` was ignored without a message. If you pass
+  both, output files are now written to the `--out` location.
+
+### Documentation
+
+- User guide: document the background job endpoints (`/jobs/...`) and the
+  explicit factor form for the REST API, and correct the power-curve and
+  multi-response samples, several defaults, the meaning of D-efficiency and the
+  Appendix A cross-references.
+- README and Recipe 9: the split-plot examples now reach their power target. The
+  README's YAML example had `split_plot:` inside `design:`, where the CLI ignores
+  it; it is now at the top level.
+- User guide, Chapter 15: the baking example tested the effect of baking time at
+  an oven temperature of 0 °C. It now compares 18 and 30 minutes at 180 °C.
+- Remove internal ticket numbers from docstrings, REST API descriptions and the
+  web app.
+
 ## [0.2.1] — 2026-12-27
 
 ### Added

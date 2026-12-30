@@ -65,7 +65,7 @@ It supports:
 
 Imagine a real study with 8 continuous variables and a budget for 32 experimental runs. A full factorial design would require far more runs, and random sampling leaves coverage gaps and hidden correlations.
 
-The same logic applies at any scale. Here is a minimal 2-factor example you can run immediately — the API is identical whether you have 2 factors or 20:
+The same logic applies at any scale. Here is a minimal 2-factor example. The API is identical whether you have 2 factors or 20. The search builds many candidate designs, so it can take a minute or two:
 
 ```python
 from lattice_doe import find_optimal_design, PowerContrastConfig, DesignOptions
@@ -588,7 +588,7 @@ lattice --template glm-poisson  > glm_config.yml
 
 ## Output Structure
 
-`find_optimal_design(...)` returns a dict with three keys: the design, the replication structure, and the audit trail for how the optimizer got there. `find_multiresponse_design(...)` returns the **same** three-key envelope — `design_df`, `buckets_df`, and `report` — so both APIs are consumed identically; all multi-response metadata (per-response `responses`, `combination_rule`, `compound_criterion`, …) lives under `result["report"]`. (Prior to v0.1.0 the multi-response result used flat top-level keys such as `result["design"]` and `result["responses"]`; those were removed — see the [migration note in the user guide](https://github.com/mbagalman/lattice-doe/blob/master/docs/user-guide.md#migrating-multi-response-results).)
+`find_optimal_design(...)` returns a dict with four keys: the design (`design_df`), the replication structure (`buckets_df`), the model matrix the power calculation used (`model_matrix`), and the audit trail for how the optimizer got there (`report`). `find_multiresponse_design(...)` returns the **same** four keys plus `model_matrices` (one matrix per response), so both APIs are consumed identically; all multi-response metadata (per-response `responses`, `combination_rule`, `compound_criterion`, …) lives under `result["report"]`. (Prior to v0.1.0 the multi-response result used flat top-level keys such as `result["design"]` and `result["responses"]`; those were removed — see the [migration note in the user guide](https://github.com/mbagalman/lattice-doe/blob/master/docs/user-guide.md#migrating-multi-response-results).)
 
 ### `result["design_df"]` — `DataFrame`
 
@@ -604,6 +604,10 @@ Unique run allocations with replication counts:
 | high | 7.8 | 2 |
 | ... | ... | ... |
 
+### `result["model_matrix"]` — `DataFrame`
+
+The n × p model matrix, with parameter names as columns. You need it only when the formula learns its coding from the data, such as a spline with automatic knots: pass it to the analysis functions as `model_matrix=` so they use the same coding as the search.
+
 ### `result["report"]` — `dict`
 
 Key metrics from the design search:
@@ -617,6 +621,10 @@ Key metrics from the design search:
 | `alpha` | Significance level used |
 | `target_power` | Requested power |
 | `achieved_power` | Power of the returned design. May be up to `tol_power` (default 0.001) below `target_power` and still count as met |
+| `target_met` | `True` if the design meets the target within `tol_power`. Check this before using a design |
+| `status` | `"complete"` if the target was met, otherwise `"partial"` |
+| `termination_reason` | Why the search stopped: `"target_reached"`, `"max_n"`, `"candidate_cap"` or `"max_iter"` |
+| `tolerance_note` | Explains a small accepted shortfall; `None` otherwise |
 | `noncentrality_lambda` | Noncentrality parameter λ |
 | `criterion` | Optimality criterion |
 | `algo` | Search algorithm used |
@@ -636,6 +644,20 @@ Key metrics from the design search:
 
 Use power curves when you are not ready to commit to one design yet and want to see how much the answer moves as `n` or effect size changes.
 
+The samples from here to [Augmenting an existing design](#augmenting-an-existing-design) share this setup:
+
+```python
+from lattice_doe import DesignOptions, PowerContrastConfig, PowerR2Config, find_optimal_design
+
+formula = "~ 1 + A + B + A:B"
+factors = {"A": ["low", "high"], "B": (0.0, 10.0)}
+power_cfg = PowerContrastConfig(L=[[0, 0, 1, 0]], delta=[0.5], sigma=1.0, power=0.80)
+r2_power_cfg = PowerR2Config(r2_target=0.15, power=0.80)
+opts = DesignOptions(auto_candidate=True, starts=5, random_state=42)
+
+result = find_optimal_design(formula, factors, power_cfg, opts)
+```
+
 ```python
 from lattice_doe import power_curve_by_n, power_curve_by_effect
 
@@ -644,6 +666,8 @@ df_n = power_curve_by_n(
     formula=formula,
     factors=factors,
     power_cfg=power_cfg,
+    n_range=(5, 30),   # without this the sweep goes up to n = 400, which is slow
+    n_points=8,
     design_opts=opts,
 )
 print(df_n)   # columns: n, power
@@ -668,7 +692,7 @@ Sweep two parameters simultaneously to produce a contour map — useful for unde
 ```python
 from lattice_doe.power_curves import power_surface_2d
 
-result = power_surface_2d(
+surface = power_surface_2d(
     formula=formula,
     factors=factors,
     power_cfg=power_cfg,
@@ -681,9 +705,9 @@ result = power_surface_2d(
     plot=True,            # returns a filled contour figure
 )
 
-print(result["data"])          # DataFrame: param1, param2, power, noncentrality_lambda
-print(result["power_grid"])    # 2D numpy array of power values
-# result["figure"]             # matplotlib Figure with contour plot
+print(surface["data"])         # DataFrame: param1, param2, power, noncentrality_lambda
+print(surface["power_grid"])   # 2D numpy array of power values
+# surface["figure"]            # matplotlib Figure with contour plot
 ```
 
 **Notes on `param1` / `param2` semantics:**
@@ -708,15 +732,17 @@ pip install "lattice-doe[viz]"   # includes plotly>=5.0
 ```python
 from lattice_doe.power_curves import power_curve_by_n
 
-result = power_curve_by_n(
+curve = power_curve_by_n(
     formula=formula,
     factors=factors,
     power_cfg=power_cfg,
+    n_range=(5, 30),
+    n_points=8,
     design_opts=opts,
     plot=True,
     plot_backend="plotly",
 )
-fig = result["figure"]   # plotly.graph_objects.Figure
+fig = curve["figure"]    # plotly.graph_objects.Figure
 fig.show()               # interactive in Jupyter / browser
 ```
 
@@ -724,7 +750,7 @@ Plotly charts support hover tooltips, zoom/pan, and one-click PNG export (camera
 
 ```python
 import streamlit as st
-st.plotly_chart(result["figure"])
+st.plotly_chart(curve["figure"])
 ```
 
 The same `plot_backend` parameter is available on `power_curve_by_effect`, `power_surface_2d`, and `power_sensitivity`.  To access the figure from those functions call the implementation modules directly (the `lattice_doe` top-level wrappers discard the figure for backward compatibility):
@@ -820,9 +846,9 @@ comparison = compare_criteria(
 
 print(comparison["summary"])
 # criterion   n   achieved_power  elapsed_sec  condition_number  d_efficiency
-# I          24        0.814         1.23           12.5             0.81
-# D          22        0.823         1.17           10.2             1.00
-# A          23        0.811         1.19           11.8             0.94
+# I           8        0.953        98.76           26.5             1.00
+# D           8        0.953        28.35           26.5             1.00
+# A           7        0.809        96.63           16.4             1.00
 
 # Access the full result for a specific criterion
 i_design = comparison["results"]["I"]["design_df"]
@@ -840,7 +866,8 @@ Add runs to a design that already exists, fixing the original rows in place:
 ```python
 from lattice_doe import augment_design, DesignOptions
 
-# Suppose existing_design is a DataFrame with 20 runs
+existing_design = result["design_df"]   # or a DataFrame of runs you have already done
+
 augmented, new_runs = augment_design(
     design_df=existing_design,
     m=5,                            # add 5 new runs
@@ -869,10 +896,10 @@ Ignoring this structure and using standard OLS inflates the apparent precision o
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `htc_factors` | `List[str]` | — | Factor names that are hard-to-change (whole-plot factors). Must be a non-empty subset of the factor names passed to the API. |
-| `n_whole_plots` | int | — | Number of whole plots (outer randomization units). Must be ≥ 2. |
+| `n_whole_plots` | int | — | Smallest number of whole plots (outer randomization units) to consider, ≥ 2. The search adds whole plots until the design meets the target power or reaches `max_n`. |
 | `eta` | float | `1.0` | Variance ratio σ²_wp / σ²_sp. Must be ≥ 0. `eta=0` degenerates to OLS. |
 | `subplots_per_wp` | int \| None | `None` | Sub-plots per whole plot. `None` → auto-computed as `max(2, ceil(p / n_wp) + 1)`. |
-| `df_method` | `"auto"` \| `"conservative"` \| `"sp_only"` | `"auto"` | Denominator df assignment. `"auto"` classifies each contrast by stratum; `"conservative"` always uses WP df; `"sp_only"` always uses SP df. |
+| `df_method` | `"auto"` \| `"conservative"` \| `"sp_only"` | `"auto"` | Denominator df assignment. `"auto"` uses WP or SP df to suit each contrast, and a Satterthwaite df for contrasts that mix both; `"conservative"` always uses WP df; `"sp_only"` always uses SP df. |
 
 ### Python API
 
@@ -897,36 +924,35 @@ L, delta = contrast_from_scenarios(
     formula, factors,
     {"A": -1.0, "B": -1.0, "C": 0.0},
     {"A":  1.0, "B":  1.0, "C": 0.0},
-    sesoi=1.0,
+    sesoi=4.0,
 )
-power_cfg = PowerContrastConfig(L=L, delta=delta, power=0.80, sigma=1.0, max_n=200)
+power_cfg = PowerContrastConfig(L=L, delta=delta, power=0.80, sigma=1.0, max_n=80)
 
-result = find_optimal_design(
-    formula=formula,
-    factors=factors,
-    power_cfg=power_cfg,
-    design_opts=DesignOptions(
-        split_plot=SplitPlotOptions(
-            htc_factors=["A", "B"],
-            n_whole_plots=6,
-            eta=1.5,           # σ²_wp / σ²_sp
-            subplots_per_wp=4, # optional; auto-computed if omitted
-            df_method="auto",  # "auto" | "conservative" | "sp_only"
-        ),
-        starts=8,
-        random_state=42,
+opts = DesignOptions(
+    split_plot=SplitPlotOptions(
+        htc_factors=["A", "B"],
+        n_whole_plots=6,   # smallest number to consider; the search adds more as needed
+        eta=1.5,           # σ²_wp / σ²_sp
+        subplots_per_wp=4, # optional; auto-computed if omitted
+        df_method="auto",  # "auto" | "conservative" | "sp_only"
     ),
+    starts=3,
+    candidate_points=300,  # keeps this to a minute or two; raise both for a final design
+    random_state=42,
 )
+result = find_optimal_design(formula, factors, power_cfg, opts)
 
 print(f"n = {result['report']['n']},  power = {result['report']['achieved_power']:.3f}")
 print(result["report"]["split_plot"])
-# {'n_whole_plots': 6, 'subplots_per_wp': 4, 'n_total': 24,
+# {'n_whole_plots': 11, 'subplots_per_wp': 4, 'n_total': 44,
 #  'eta': 1.5, 'htc_factors': ['A', 'B'], 'etc_factors': ['C'], 'df_method': 'auto'}
 
 # The design DataFrame includes a __wp_id__ column
 design_df = result["design_df"]
 print(design_df[["__wp_id__", "A", "B", "C"]].head(8))
 ```
+
+Whole-plot effects are expensive to detect, because the number of resets matters more than the number of runs. Here a 4-sigma difference needs 11 whole plots. If the target is out of reach, `report["target_met"]` is `False` and the search stops at `max_n`.
 
 ### Power vs. number of whole plots
 
@@ -938,16 +964,16 @@ df = power_curve_by_wp(
     subplots_per_wp=4,
     htc_factors=["A", "B"],
     eta=1.5,
-    wp_range=(3, 12),   # sweep n_whole_plots from 3 to 12
-    wp_points=10,
-    design_opts=DesignOptions(starts=5, random_state=42),
+    wp_range=(4, 14),   # sweep n_whole_plots from 4 to 14
+    wp_points=6,
+    design_opts=DesignOptions(starts=3, candidate_points=300, random_state=42),
 )
 print(df)  # columns: n_wp, n_total, power, noncentrality_lambda
 ```
 
 ### CLI (YAML config)
 
-Add a `split_plot:` block inside the `design:` section:
+Add a top-level `split_plot:` block, next to `design:` rather than inside it:
 
 ```yaml
 formula: "~ 1 + A + B + C"
@@ -959,21 +985,24 @@ factors:
 contrast:
   scenario_a: {A: -1.0, B: -1.0, C: 0.0}
   scenario_b: {A:  1.0, B:  1.0, C: 0.0}
-  sesoi: 1.0
+  sesoi: 4.0
 
 alpha: 0.05
 power: 0.80
 sigma: 1.0
+max_n: 80
 
 design:
-  starts: 8
+  starts: 3
+  candidate_points: 300
   random_state: 42
-  split_plot:
-    htc_factors: [A, B]
-    n_whole_plots: 6
-    eta: 1.5
-    subplots_per_wp: 4    # omit for auto
-    df_method: auto       # auto | conservative | sp_only
+
+split_plot:
+  htc_factors: [A, B]
+  n_whole_plots: 6
+  eta: 1.5
+  subplots_per_wp: 4    # omit for auto
+  df_method: auto       # auto | conservative | sp_only
 ```
 
 ### Evaluating a split-plot design
@@ -983,11 +1012,7 @@ design:
 ```python
 from lattice_doe import min_detectable_effect, power_sensitivity
 
-opts = DesignOptions(
-    split_plot=SplitPlotOptions(htc_factors=["A", "B"], n_whole_plots=6, eta=1.5),
-    starts=5, random_state=42,
-)
-result = find_optimal_design(formula, factors, power_cfg, opts)
+# result and opts are from the Python API example above
 design = result["design_df"]
 
 sens = power_sensitivity(formula, factors, power_cfg, design, design_opts=opts)
@@ -1006,10 +1031,6 @@ Assess how power degrades as the variance ratio η grows:
 
 ```python
 from lattice_doe import power_sensitivity
-
-opts = DesignOptions(split_plot=SplitPlotOptions(htc_factors=["A","B"], n_whole_plots=6, eta=1.5),
-                     starts=5, random_state=42)
-result = find_optimal_design(formula, factors, power_cfg, opts)
 
 sens = power_sensitivity(
     formula=formula,
@@ -1031,7 +1052,7 @@ print(sens["eta_sweep"])   # columns: eta, power, noncentrality_lambda
 - `eta=0` degenerates to OLS: the GLS power equals the OLS power for that design.
 - The `"conservative"` df_method never produces anti-conservative power for WP-factor contrasts.
 - Set `criterion_ignore_vr=True` inside `SplitPlotOptions` to use the standard OLS criterion during design search while keeping GLS power calculations (useful for benchmarking only).
-- **Denominator df approximation.** df assignment uses a WP-vs-SP stratum classification heuristic, not a full Satterthwaite or Kenward-Roger small-sample correction. For balanced designs with a single variance component this gives exact df. For unbalanced designs or near-singular settings the heuristic can be conservative or anti-conservative; use `df_method="conservative"` when in doubt.
+- **Denominator df approximation.** Contrasts within one stratum use that stratum's nominal df, and contrasts that mix strata use Satterthwaite. This is not a full Kenward-Roger correction, so results for strongly unbalanced designs are approximate; use `df_method="conservative"` when in doubt.
 
 ---
 
@@ -1052,7 +1073,7 @@ result = find_optimal_design(
 Diagnostics written to the output folder include:
 
 - **Condition number** — detects near-collinearity
-- **D-efficiency** — relative efficiency vs. D-optimal reference
+- **D-efficiency** — `det(X'X)^(1/p) / n`; use it to compare designs for the same formula and factors
 - **Leverage** — per-row hat values and summary statistics
 - **VIFs** — variance inflation factors per regressor
 - **I-criterion** — average prediction variance over the candidate region

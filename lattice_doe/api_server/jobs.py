@@ -1,6 +1,6 @@
 # api_server/jobs.py
 # License: MIT
-"""In-memory async job manager for long-running design searches (UX-2).
+"""In-memory async job manager for long-running design searches.
 
 A design search can take 30–120 s. Holding an HTTP request open for that long
 gives the caller no way to observe progress, cancel, or retry. This module runs

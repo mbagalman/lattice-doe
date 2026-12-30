@@ -86,7 +86,7 @@ def df_to_split(df: pd.DataFrame) -> Dict[str, Any]:
     JSON object member order is not part of the JSON contract, so
     rows-as-records silently loses coefficient order under a valid
     round trip (e.g. sort_keys=True) — and a positionally applied contrast
-    then tests a different coefficient (UX-64). JSON arrays DO preserve
+    then tests a different coefficient. JSON arrays DO preserve
     order, so the split orientation carries it explicitly.
     """
     return {
@@ -106,7 +106,7 @@ def split_to_df(payload: Any) -> pd.DataFrame:
 
 
 def factors_to_spec(factors: Dict[str, Any], formula: Optional[str] = None) -> Dict[str, Any]:
-    """Convert a request's factor mapping to the core factor-spec form (UX-5).
+    """Convert a request's factor mapping to the core factor-spec form.
 
     Discriminated factor models (``ContinuousFactorModel`` /
     ``CategoricalFactorModel``) are dumped back to ``{"type": ...}`` dicts, then
@@ -240,8 +240,8 @@ def serialize_report(report: dict) -> dict:
 def serialize_design_result(result: dict) -> dict:
     """Convert an find_optimal_design result dict to JSON-safe form.
 
-    ``model_matrix`` is the authoritative basis the power calculation used
-    (UX-53/UX-57); clients analyzing data-dependent codings (splines, derived
+    ``model_matrix`` is the authoritative basis the power calculation used;
+    clients analyzing data-dependent codings (splines, derived
     categoricals) must consume it rather than refitting from ``design_df``,
     and can pass it back to the sensitivity endpoints as ``model_matrix``.
     """
@@ -276,7 +276,7 @@ def pydantic_multi_cfg_to_dataclass(model: Any) -> MultiResponseOptions:
 
 
 def serialize_multiresponse_result(result: dict) -> dict:
-    """Convert a find_multiresponse_design result to JSON-safe form (UX-6).
+    """Convert a find_multiresponse_design result to JSON-safe form.
 
     Multi-response results now use the same envelope as single-response —
     ``{"design_df", "buckets_df", "report"}`` — so serialization is identical.

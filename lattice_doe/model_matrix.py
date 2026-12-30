@@ -60,8 +60,8 @@ def resolve_design_matrix(
     when the formula's coding is derivable from the factor spec. For
     data-dependent codings (learned spline knots, derived categorical levels)
     a rebuild re-learns those parameters from the n design rows and silently
-    yields a numerically different basis than the one that was powered
-    (UX-57), so this refuses with an actionable error instead.
+    yields a numerically different basis than the one that was powered,
+    so this refuses with an actionable error instead.
 
     Returns
     -------
@@ -111,8 +111,7 @@ def align_contrast_to_columns(
     (including the block dummies) before numeric terms, so the block columns
     are not necessarily trailing and positional zero-padding would aim
     contrast rows at the wrong effects. Shared by ``find_optimal_design`` and
-    the fixed-design analysis functions so the two can never disagree
-    (UX-62).
+    the fixed-design analysis functions so the two can never disagree.
 
     Returns *L* unchanged when *target_names* equals *treat_names*.
     """
@@ -147,7 +146,7 @@ def tested_column_indices(
     augmented and every column is a tested column. Raises when a treatment
     column cannot be found, since silently proceeding would either crash on
     shape (contrast mode) or count nuisance columns as tested predictors
-    (R² mode, UX-62)."""
+    (R² mode)."""
     if list(names) == list(treat_names):
         return None
     pos = {name: j for j, name in enumerate(names)}

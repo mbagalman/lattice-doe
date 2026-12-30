@@ -838,7 +838,12 @@ def main(argv: Optional[List[str]] = None) -> int:
         default=None,
         help="Path to YAML/JSON config file (required unless --template is used)",
     )
-    parser.add_argument("--out", default="design", help="Output basename (no extension)")
+    parser.add_argument(
+        "--out",
+        default=None,
+        help="Output basename (no extension). Overrides output.basename in the config "
+        "(default: 'design')",
+    )
     parser.add_argument("--excel", action="store_true", help="Also write an Excel workbook")
     parser.add_argument(
         "--html-report",
@@ -1174,7 +1179,8 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         # 4. Validate Output Path
         out_cfg = cfg.get("output", {})
-        basename = out_cfg.get("basename", args.out)
+        # An explicit --out wins over the config, like the other CLI overrides.
+        basename = args.out or out_cfg.get("basename") or "design"
         out_path = Path(basename)
         out_dir = out_path.parent
 

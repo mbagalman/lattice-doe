@@ -338,7 +338,7 @@ def power_curve_by_effect(
         Range of effect sizes. If None, automatically determined.
         For contrasts: multiplier on base delta (0.5 to 2.0).
         For GLM contrasts: multiplier on base delta, on the
-        linear-predictor scale (RV-10).
+        linear-predictor scale.
         For R²: actual R² values (0.01 to 0.5).
     effect_points : int, default 30
         Number of effect sizes to evaluate.
@@ -581,7 +581,7 @@ def power_surface_2d(
         Factor specifications.
     power_cfg : PowerContrastConfig or PowerR2Config
         Base configuration. GLM configurations are rejected with a
-        ValueError (RV-19): this function has no GLM sweep axes — use
+        ValueError: this function has no GLM sweep axes — use
         power_curve_by_n / power_curve_by_effect / power_curve_by_baseline.
     param1, param2 : {'n', 'effect', 'sigma', 'alpha'}
         Parameters to vary.

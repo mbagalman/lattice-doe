@@ -584,3 +584,38 @@ class TestMultiResponseRobustnessSkip:
         msgs = [r.message for r in caplog.records]
         assert any("not supported for multi-response" in m for m in msgs)
         assert not any("Robustness report failed" in m for m in msgs)
+
+
+class TestOutputBasenamePrecedence:
+    """``--out`` beats ``output.basename``, which beats the ``design`` default."""
+
+    @pytest.mark.parametrize(
+        "out_flag, basename, expected",
+        [
+            ("from_flag", "from_yaml", "from_flag"),
+            ("from_flag", None, "from_flag"),
+            (None, "from_yaml", "from_yaml"),
+            (None, None, "design"),
+        ],
+    )
+    def test_output_location(self, tmp_path, monkeypatch, out_flag, basename, expected):
+        import json
+
+        from lattice_doe.cli import main
+
+        cfg = {
+            "formula": "~ 1 + A",
+            "factors": {"A": [-1.0, 1.0]},
+            "contrast": {"L": [[0, 1]], "delta": [2.0]},
+            "sigma": 1.0,
+            "max_n": 30,
+            "design": {"candidate_points": 60, "starts": 1},
+        }
+        if basename:
+            cfg["output"] = {"basename": basename}
+        (tmp_path / "cfg.json").write_text(json.dumps(cfg), encoding="utf-8")
+        monkeypatch.chdir(tmp_path)
+
+        argv = ["--config", "cfg.json"] + (["--out", out_flag] if out_flag else [])
+        assert main(argv) == 0
+        assert [p.name for p in tmp_path.glob("*_design.csv")] == [f"{expected}_design.csv"]

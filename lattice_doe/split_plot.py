@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import re
 import warnings
-from typing import Any, List, Optional
+from typing import Any, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
@@ -201,7 +201,7 @@ def gls_information_matrix(
     substituted for zero diagonal entries), i.e. relative to each column's
     own scale. An absolute ridge ``jitter * I`` dominated columns expressed
     in small physical units, silently inflating GLS noncentrality parameters
-    (anti-conservative power, SR-8); the relative ridge makes results
+    (anti-conservative power); the relative ridge makes results
     invariant to factor-column units.
 
     Parameters
@@ -244,7 +244,7 @@ def htc_factor_cols_from_names(
     ETC (sub-plot) factor name as a word token.  The ``"Intercept"`` column is
     always classified as WP.
 
-    Bracketed level suffixes are stripped before tokenizing (SR-14): Patsy
+    Bracketed level suffixes are stripped before tokenizing: Patsy
     labels categorical dummies as ``Factor[T.level]``, so the treatment-coding
     marker ``T`` and the level strings would otherwise collide with factor
     names — an ETC factor named ``T`` (or sharing a name with an HTC level)
@@ -381,7 +381,7 @@ def split_plot_r2_df_denom(
     Z: np.ndarray,
     htc_factor_cols: Optional[List[int]] = None,
 ) -> int:
-    """Denominator df used by ``global_r2_power_sp`` (SR-22/SR-27).
+    """Denominator df used by ``global_r2_power_sp``.
 
     Whole-plot stratum df (``n_wp − rank(X_wp)``) when every predictor is a
     whole-plot term (rank(X) = rank(X_wp), detectable only when
@@ -420,7 +420,7 @@ def split_plot_df_denom(
 
     When *htc_factor_cols* is ``None``, ``rank(X_wp)`` is approximated as 1
     (intercept only), giving ``df_wp = n_wp − 1`` and
-    ``df_sp = n_total − n_wp − (rank(X) − 1)`` (SR-24d: this fallback is
+    ``df_sp = n_total − n_wp − (rank(X) − 1)`` (this fallback is
     conservative for sub-plot contrasts and anti-conservative for whole-plot
     contrasts — supply *htc_factor_cols* whenever possible).
 
@@ -436,6 +436,7 @@ def split_plot_df_denom(
         How to assign df:
 
         * ``"auto"`` — WP df for pure-WP contrasts, SP df for all others.
+          Contrasts that mix both strata need ``split_plot_contrast_df``.
         * ``"conservative"`` — always WP df.
         * ``"sp_only"`` — always SP df.
     htc_factor_cols : list of int or None
@@ -452,7 +453,7 @@ def split_plot_df_denom(
     ValueError
         If df_method is not one of the accepted values, or if a stratum
         actually used by a contrast row has no error degrees of freedom
-        (SR-15: a saturated stratum makes its contrasts untestable — this
+        (a saturated stratum makes its contrasts untestable — this
         previously clamped silently to df = 1 and reported plausible-looking
         power for designs that cannot support the test).
     """
@@ -497,6 +498,127 @@ def split_plot_df_denom(
     return df
 
 
+def _within_plot_estimable(L: np.ndarray, X: np.ndarray, Z: np.ndarray) -> np.ndarray:
+    """Return, per row of L, whether variation inside whole plots alone estimates it.
+
+    A row is estimable from within-plot variation when it lies in the row space
+    of X after subtracting each whole plot's mean.
+    """
+    scale = np.linalg.norm(X, axis=0)
+    scale[scale == 0] = 1.0
+    X_s = X / scale
+    X_within = X_s - Z @ ((Z.T @ X_s) / Z.sum(axis=0)[:, None])
+    _, sv, vt = np.linalg.svd(X_within, full_matrices=False)
+    basis = vt[sv > 1e-8]
+    L_s = L / scale
+    resid = L_s - (L_s @ basis.T) @ basis
+    return np.asarray(np.linalg.norm(resid, axis=1) <= 1e-6 * np.linalg.norm(L_s, axis=1))
+
+
+def _satterthwaite_df(L: np.ndarray, X: np.ndarray, Z: np.ndarray, eta: float) -> np.ndarray:
+    """Satterthwaite denominator df for each row of L at variance ratio *eta*.
+
+    Uses ``2 v² / (g' A g)``, where v is the GLS variance of the contrast, g its
+    gradient in (σ²_wp, σ²_sp) and A the inverse REML information of those two
+    components. Rows get df 0 when the components cannot both be estimated.
+    """
+    scale = np.linalg.norm(X, axis=0)
+    scale[scale == 0] = 1.0
+    X_s, L_s = X / scale, L / scale
+    V_inv = build_split_plot_covariance_inv(Z, eta)
+    ViX = V_inv @ X_s
+    C = np.linalg.pinv(X_s.T @ ViX, hermitian=True)
+    P = V_inv - ViX @ C @ ViX.T
+    PZ = P @ Z
+    i_ws = 0.5 * float(np.sum(PZ**2))
+    info = np.array(
+        [[0.5 * float(np.sum((Z.T @ PZ) ** 2)), i_ws], [i_ws, 0.5 * float(np.sum(P**2))]]
+    )
+    if np.linalg.cond(info) > 1e10:
+        return np.zeros(L.shape[0])
+    A = np.linalg.inv(info)
+    W = ViX @ C @ L_s.T  # (n, q): GLS weights of each contrast on the runs
+    g = np.vstack([np.sum((Z.T @ W) ** 2, axis=0), np.sum(W**2, axis=0)])
+    v = eta * g[0] + g[1]
+    denom = np.einsum("iq,ij,jq->q", g, A, g)
+    return np.asarray(np.where(denom > 0, 2.0 * v**2 / np.where(denom > 0, denom, 1.0), 0.0))
+
+
+def split_plot_contrast_df(
+    L: np.ndarray,
+    X: np.ndarray,
+    Z: np.ndarray,
+    eta: float,
+    df_method: str,
+    htc_factor_cols: Optional[List[int]] = None,
+) -> Tuple[np.ndarray, bool]:
+    """Denominator df for each contrast row, and whether a joint F-test applies.
+
+    ``"conservative"`` and ``"sp_only"`` behave as in ``split_plot_df_denom``.
+    Under ``"auto"`` a row gets:
+
+    * whole-plot df if it involves only whole-plot columns;
+    * sub-plot df if variation inside whole plots is enough to estimate it;
+    * otherwise a Satterthwaite df, rounded down and capped at the sub-plot df.
+      Such a row, for example a whole-plot factor compared at one level of a
+      sub-plot factor, carries error from both strata.
+
+    When rows are tested jointly and any of them mixes strata, every row gets
+    the smallest df found among the rows and the principal directions of the
+    joint contrast, so the result does not hide a whole-plot component.
+
+    Without *htc_factor_cols* every row is treated as a sub-plot contrast.
+
+    Returns
+    -------
+    df : ndarray, shape (q,), dtype int
+    joint : bool
+        ``False`` when whole-plot rows are combined with rows that have a
+        different df, in which case rows are tested one at a time.
+
+    Raises
+    ------
+    ValueError
+        If df_method is invalid or a row has no error degrees of freedom.
+    """
+    X = np.asarray(X, dtype=float)
+    Z = np.asarray(Z, dtype=float)
+    L = np.atleast_2d(np.asarray(L, dtype=float))
+    cols = list(htc_factor_cols) if htc_factor_cols is not None else []
+    is_wp = classify_contrasts(L, cols, X.shape[1])
+
+    mixed = np.zeros(L.shape[0], dtype=bool)
+    if df_method == "auto" and cols and not np.all(is_wp):
+        mixed = ~is_wp & ~_within_plot_estimable(L, X, Z)
+    if not np.any(mixed):
+        df = split_plot_df_denom(X, Z, is_wp, df_method, cols or None)
+        return df, bool(np.all(df == df[0]))
+
+    # A mixed row needs error df in both strata.
+    df_wp, df_sp = split_plot_df_denom(X, Z, np.array([True, False]), "auto", cols)
+
+    def _mixed_df(rows: np.ndarray) -> np.ndarray:
+        out = np.minimum(np.floor(_satterthwaite_df(rows, X, Z, eta) + 1e-6), df_sp).astype(int)
+        if np.any(out < 1):
+            raise ValueError(
+                "A contrast that combines whole-plot and sub-plot error has "
+                "no error degrees of freedom in this design. Increase the "
+                "number of whole plots or reduce the model size."
+            )
+        return np.asarray(out)
+
+    df = np.where(is_wp, df_wp, df_sp).astype(int)
+    df[mixed] = _mixed_df(L[mixed])
+    if np.any(is_wp):
+        return df, bool(np.all(df == df[0]))
+    if L.shape[0] > 1:
+        M = gls_information_matrix(X, build_split_plot_covariance_inv(Z, eta))
+        vals, vecs = np.linalg.eigh(L @ np.linalg.pinv(M, hermitian=True) @ L.T)
+        directions = vecs[:, vals > 1e-10 * vals.max()].T @ L
+        df[:] = min(int(df.min()), int(_mixed_df(directions).min()))
+    return df, True
+
+
 # ---------------------------------------------------------------------------
 # Module exports
 # ---------------------------------------------------------------------------
@@ -509,5 +631,6 @@ __all__ = [
     "split_plot_rank_wp",
     "split_plot_r2_df_denom",
     "split_plot_df_denom",
+    "split_plot_contrast_df",
     "htc_factor_cols_from_names",
 ]

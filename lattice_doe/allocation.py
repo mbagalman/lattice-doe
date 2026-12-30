@@ -39,7 +39,7 @@ References
   (1978) — the multiplicative weight-update algorithm implemented here
   (``w_i ← w_i · φ_i / φ̄``). Historically nicknamed a "Wynn" step in parts
   of this codebase, but Wynn (1970) is the sequential vertex-direction
-  algorithm for D-optimality, a different method (SR-24c).
+  algorithm for D-optimality, a different method.
 * Atkinson, Donev & Tobias (2007) "Optimum Experimental Designs, with SAS."
   Chapter 9 on I-optimal and continuous design measures.
 

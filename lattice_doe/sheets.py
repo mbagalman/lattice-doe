@@ -1374,7 +1374,7 @@ def sheets_run(
         Clear existing content in the ordinary result sheets (Results,
         Design, Buckets) before writing. Generated matrix sheets
         (``ModelMatrix``, ``MM_*``, ``ModelMatrixIndex``) are always fully
-        cleared and replaced regardless of this flag (UX-76).
+        cleared and replaced regardless of this flag.
 
     Returns
     -------

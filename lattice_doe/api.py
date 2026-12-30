@@ -52,8 +52,7 @@ from .iopt_search import build_i_opt_design_with_idx, build_split_plot_design, b
 from .split_plot import (
     build_whole_plot_indicator,
     htc_factor_cols_from_names,
-    classify_contrasts,
-    split_plot_df_denom,
+    split_plot_contrast_df,
     split_plot_r2_df_denom,
 )
 from .diag_metrics import compute_design_metrics
@@ -434,7 +433,7 @@ def find_optimal_design(
         Function to call after each iteration, passing the current 'report' dict.
         Useful for logging or progress bars. (Legacy; prefer ``on_progress``.)
     on_progress : callable or ProgressReporter, optional
-        Unified progress sink (UX-3). Receives :class:`~lattice_doe.progress.
+        Unified progress sink. Receives :class:`~lattice_doe.progress.
         ProgressEvent` objects describing phase transitions and each bisection
         iteration. Pass a :class:`~lattice_doe.progress.ProgressReporter` to
         control throttling or supply a cancellation predicate; a bare callable
@@ -451,7 +450,7 @@ def find_optimal_design(
         used. When the formula's coding is learned from the data (spline
         knots, derived categorical levels), re-deriving the matrix from
         design_df re-learns those parameters and yields a numerically
-        different basis (UX-53); downstream analysis must use this matrix, or
+        different basis; downstream analysis must use this matrix, or
         the formula must fix its parameters explicitly (``bs(x, knots=[...],
         lower_bound=..., upper_bound=...)``, ``C(..., levels=[...])``). A
         RuntimeWarning (also recorded in ``report["warnings"]``) flags such
@@ -753,16 +752,14 @@ def find_optimal_design(
             # Report the df actually used by the power computation (SR-22):
             # stratum df for eta > 0, pooled OLS df at the eta = 0 shortcut
             # (which delegates to the OLS power functions).
-            if sp_opts.eta == 0.0:
+            _eta_r = sp_opts.eta
+            if _eta_r == 0.0:
                 df_denom_ = int(n_total_ - np.linalg.matrix_rank(X_))
             elif mode == "contrast":
-                _is_wp_r = classify_contrasts(
-                    np.atleast_2d(np.asarray(L_eff, dtype=float)),
-                    _htc_cols,
-                    X_.shape[1],
+                _dfs_r, _joint_r = split_plot_contrast_df(
+                    cast(np.ndarray, L_eff), X_, Z_, _eta_r, sp_opts.df_method, _htc_cols
                 )
-                _dfs_r = split_plot_df_denom(X_, Z_, _is_wp_r, sp_opts.df_method, _htc_cols or None)
-                if np.all(_dfs_r == _dfs_r[0]):
+                if _joint_r:
                     df_denom_ = int(_dfs_r[0])
                 else:
                     # Stratum-spanning per-row fallback: 1-df tests; report
@@ -1696,7 +1693,7 @@ def find_multiresponse_design(
     formula : str
         Global Patsy formula (right-hand side, e.g. ``"~ 1 + A + B + A:B"``).
         Individual responses may override this via ``ResponseSpec.formula``
-        (compound path, MR-5).
+        (compound path).
     factors : dict
         Factor definitions (same format as ``find_optimal_design``).
     multi_cfg : MultiResponseOptions

@@ -52,9 +52,9 @@ def spec_cat_cols(factors: FactorSpec) -> List[str]:
     """Names of the categorical factors per the factor specification.
 
     The single derivation used everywhere spec-derived categorical column
-    names are needed (TD-9): dtype inference on a candidate DataFrame
+    names are needed: dtype inference on a candidate DataFrame
     misclassifies numeric-coded categories such as ``{"g": [0, 1, 2]}`` as
-    continuous, silently bypassing categorical pre-allocation (SR-28).
+    continuous, silently bypassing categorical pre-allocation.
 
     Parameters
     ----------
@@ -279,7 +279,7 @@ def build_candidate(
     Continuous candidates come from a Latin hypercube, whose stratified
     samples exclude the exact region vertices (expected shortfall
     ~1/(2·candidate_points) per side), so selected designs sit very slightly
-    inside the factor ranges. Negligible at default sizes (SR-24f).
+    inside the factor ranges. Negligible at default sizes.
     """
     # Idempotently resolve the discriminated factor-spec dict forms (UX-5) so
     # every caller — including paths that bypass find_optimal_design — sees
@@ -480,12 +480,12 @@ def build_search_candidate(
     pages, which construct scenario contrasts *before* the design runs — call
     it with the same ``design_opts`` to obtain the authoritative
     ``coding_data``. Reproducing the arguments by hand instead is how a
-    contrast silently ends up coded against different spline knots (UX-48).
+    contrast silently ends up coded against different spline knots.
 
     .. warning::
         A run with ``design_opts.split_plot`` set does NOT select from this
         candidate: the split-plot search builds separate whole-plot/sub-plot
-        pools and learns its coding from their combinations (UX-50). Callers
+        pools and learns its coding from their combinations. Callers
         needing a coding authority must refuse data-dependent codings for
         split-plot runs rather than pass this candidate as one.
 

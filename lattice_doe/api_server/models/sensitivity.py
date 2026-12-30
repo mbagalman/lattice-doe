@@ -29,7 +29,7 @@ class SensitivityRequest(StrictRequestModel):
             "(result['model_matrix'] records). REQUIRED when the "
             "formula's coding is learned from the data (splines, "
             "derived categoricals): rebuilding from design_df would "
-            "silently evaluate a different basis (UX-57)."
+            "silently evaluate a different basis."
         ),
     )
     sigma_range: Tuple[float, float] = Field(
@@ -68,7 +68,7 @@ class MdeRequest(StrictRequestModel):
             "(result['model_matrix'] records). REQUIRED when the "
             "formula's coding is learned from the data (splines, "
             "derived categoricals): rebuilding from design_df would "
-            "silently evaluate a different basis (UX-57)."
+            "silently evaluate a different basis."
         ),
     )
     formula: str

@@ -972,10 +972,8 @@ def build_i_opt_design_with_idx(
         *cat_cols* is omitted, categorical column names are resolved here
         from the spec (``spec_cat_cols``), so every call site that passes
         *factors* gets correct classification of numeric-coded categories
-        such as ``[0, 1, 2]`` levels (TD-9 — five review findings,
-        SR-28/30/31/33/IA-2, were call sites forgetting to thread
-        ``cat_cols``). Only when *both* are omitted are categorical columns
-        inferred from non-numeric dtypes, which misclassifies numeric-coded
+        such as ``[0, 1, 2]`` levels. Only when *both* are omitted are
+        categorical columns inferred from non-numeric dtypes, which misclassifies numeric-coded
         categories as continuous.
 
     Returns
@@ -1226,8 +1224,8 @@ def augment_design(
     No new I-optimal search is performed — the augmentation is a greedy
     one-point-at-a-time exchange that is fast relative to a full design rebuild.
 
-    Coding-authority contract (UX-53/UX-58)
-    ----------------------------------------
+    Coding-authority contract
+    -------------------------
     One model coding is learned — from the existing design rows and the fresh
     candidate together — and BOTH matrices are transformed against it. This
     guarantees (a) a single basis inside the exchange scores even when the

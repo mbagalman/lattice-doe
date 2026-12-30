@@ -538,7 +538,7 @@ assert "matplotlib" not in sys.modules
 
 2. **`README.md`** — no user-visible change needed (public API is unchanged); no edits required.
 
-3. **`docs/planning/design-refactor.md`** (this file) — update all ticket statuses to Done and set `Progress: 8 / 8 tickets done. ✅`.
+3. **`dev/design-refactor.md`** (this file) — update all ticket statuses to Done and set `Progress: 8 / 8 tickets done. ✅`.
 
 **Acceptance criteria:**
 - [ ] ENHANCEMENTS.md TD-1 entry is marked Done with file list.

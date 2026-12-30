@@ -606,7 +606,7 @@ with st.expander("Multi-response (optional)"):
         st.markdown("---")
         st.markdown("**Joint response covariance (optional)**")
         st.caption(
-            "For Hotelling T² joint power (MR-3): enter a k×k symmetric positive-definite "
+            "For Hotelling T² joint power: enter a k×k symmetric positive-definite "
             "covariance matrix σ_joint where k = number of responses. "
             "Available only for shared-formula contrast-mode responses. Leave blank to use "
             "independent per-response power (recommended in most cases)."
@@ -688,7 +688,7 @@ with st.expander("Multi-response (optional)"):
                         help=(
                             "Override the global model formula for this response. "
                             "When any response has a different formula, the compound-criterion "
-                            "path is activated (MR-5). Leave blank to share the global formula."
+                            "path is activated. Leave blank to share the global formula."
                         ),
                     )
                     r_mode_opts = ["contrast", "r2", "glm"]
@@ -984,7 +984,7 @@ with st.expander("Advanced design options"):
                 options=["auto", "conservative", "sp_only"],
                 key="sp_df_method",
                 help=(
-                    "**auto**: classifies each contrast as WP or SP and uses the appropriate df.\n\n"
+                    "**auto**: uses WP or SP df to suit each contrast, and a Satterthwaite df for contrasts that mix both.\n\n"
                     "**conservative**: always uses WP df (safest; never anti-conservative).\n\n"
                     "**sp_only**: always uses SP df (may be anti-conservative for WP effects)."
                 ),

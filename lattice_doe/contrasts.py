@@ -19,16 +19,16 @@ To guarantee that the model coding (dummy columns, interactions, etc.) used to
 construct scenario rows matches the coding used during design generation, the
 coding is established with :func:`patsy.incr_dbuilder` over an anchor that
 covers every level of every formula-referenced categorical factor (streamed in
-chunks — no anchor model matrix is ever materialized, TD-7/UX-36). Only the
+chunks — no anchor model matrix is ever materialized). Only the
 2 × p scenario matrix is built; L = x_b − x_a.
 
 Factors are enumerated jointly only where they are combined inside a single
 *categorical-valued* derived term such as ``C(a + b)``, whose level set is the
-set of realized combinations. Main effects, ``:``/``*`` interactions (UX-42)
-and numeric derived terms such as ``I(a + b)`` (UX-45) code structurally, so a
+set of realized combinations. Main effects, ``:``/``*`` interactions
+and numeric derived terms such as ``I(a + b)`` code structurally, so a
 per-factor level cover is exact — and far cheaper — for them. Each term
 is scanned in its OWN segment, so overlapping terms cost the sum of their
-crosses rather than the product of their union (UX-47).
+crosses rather than the product of their union.
 
 Some codings cannot be derived from the factor spec at all, because they are
 learned from the data: stateful transforms (``bs``, ``center``, …) and
@@ -106,7 +106,7 @@ class ContrastCodingError(ValueError):
     do about it — different for every caller). Interfaces that cannot supply
     ``coding_data``, such as the CLI and the Streamlit scenario builder,
     re-raise with their own remedy rather than repeating advice the user
-    cannot act on (UX-46)::
+    cannot act on::
 
         except ContrastCodingError as exc:
             raise ContrastCodingError(exc.reason, MY_REMEDY) from exc
@@ -444,7 +444,7 @@ def coding_is_data_dependent(formula: str, factors: FactorSpec) -> Optional[str]
 
     Interfaces use this to decide *up front* whether they must supply
     ``coding_data``, and whether options that would change the coding mid-run
-    (candidate growth) are safe to leave enabled (UX-48).
+    (candidate growth) are safe to leave enabled.
 
     Examples
     --------
@@ -547,7 +547,7 @@ def contrast_from_scenarios(
         Smallest effect size of interest on the response scale.
     candidate_points : int, default 10
         Unused; retained for backward compatibility. Model coding is now
-        derived from an incremental Patsy scan (TD-7), not a sampled
+        derived from an incremental Patsy scan, not a sampled
         candidate row.
     seed : int, default 0
         Unused; retained for backward compatibility (see candidate_points).
@@ -592,14 +592,14 @@ def contrast_from_scenarios(
     Factor references are taken from Patsy's parsed factor expressions (plus
     ``Q("...")`` decoding), not from raw text matching, and function names are
     distinguished from column names — a factor named ``scale`` is a factor,
-    not a transform (UX-44).
+    not a transform.
 
     Only factors COMBINED inside one derived expression that itself evaluates
     to a CATEGORICAL column (e.g. ``C(a + b)``) are jointly enumerated, since
     there the level set is the set of realized combinations. Main effects,
     ``:``/``*`` interactions and numeric derived terms such as ``I(a + b)``
-    code structurally, so a per-factor level cover is exact for them (UX-42,
-    UX-45). Note this is decided by evaluating the term, not by its syntax:
+    code structurally, so a per-factor level cover is exact for them.
+    Note this is decided by evaluating the term, not by its syntax:
     ``I(a + b)`` is numeric over numeric levels but is a string concatenation
     — hence categorical — over string levels. Unreferenced factors cannot
     affect the coding and are pinned to a single value.
@@ -818,9 +818,8 @@ def scenario_contrast_for_run(
 ) -> Tuple[np.ndarray, np.ndarray]:
     """Scenario contrast coded against the run's own candidate set.
 
-    THE one decision tree for every interface (UX-48/50/59; previously
-    duplicated between the CLI and the Streamlit app, which let the two
-    drift): when the formula's coding is learned from realized data, the
+    The one decision tree shared by every interface: when the formula's
+    coding is learned from realized data, the
     coding authority must be the candidate set the run will actually
     search — built here from the run's own *design_opts* — and
     configurations whose run cannot honor that authority are refused up
@@ -841,7 +840,7 @@ def scenario_contrast_for_run(
     the formula.
 
     ``remedies`` maps ``"preview"`` / ``"split_plot"`` / ``"growth"`` /
-    ``"coding"`` to interface-specific advice (UX-46); unset keys fall
+    ``"coding"`` to interface-specific advice; unset keys fall
     back to the Python-facing defaults. The *reason* half of every error
     passes through unchanged.
     """

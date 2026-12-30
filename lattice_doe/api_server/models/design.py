@@ -100,7 +100,7 @@ class DesignResponse(BaseModel):
             "named columns) the power calculation used. For formulas "
             "whose coding is learned from the data, analyze against "
             "this (and pass it to the sensitivity endpoints) instead of "
-            "refitting from design_df (UX-57)."
+            "refitting from design_df."
         ),
     )
     report: ReportModel
@@ -155,7 +155,7 @@ class MultiResponseDesignRequest(StrictRequestModel):
 
 
 class MultiResponseReportModel(BaseModel):
-    """The ``report`` block of a multi-response result (UX-6).
+    """The ``report`` block of a multi-response result.
 
     Shares the search-outcome and diagnostic fields with the single-response
     ``ReportModel``; adds the multi-response-specific keys. ``extra="allow"``
@@ -192,7 +192,7 @@ class MultiResponseReportModel(BaseModel):
 
 
 class MultiResponseDesignResponse(BaseModel):
-    """Response body for POST /multiresponse_design (UX-6).
+    """Response body for POST /multiresponse_design.
 
     Unified envelope: same top-level shape as ``DesignResponse``. All
     multi-response metadata lives in ``report``.
@@ -207,7 +207,7 @@ class MultiResponseDesignResponse(BaseModel):
             "named columns) the power calculation used. For formulas "
             "whose coding is learned from the data, analyze against "
             "this (and pass it to the sensitivity endpoints) instead of "
-            "refitting from design_df (UX-57)."
+            "refitting from design_df."
         ),
     )
     model_matrices: Optional[Dict[str, MatrixSplitModel]] = Field(
@@ -216,8 +216,7 @@ class MultiResponseDesignResponse(BaseModel):
             "Per-response authoritative model matrices, ordered as "
             "configured. In compound mode (per-response formulas) each "
             "response's power used its own matrix — analyze that "
-            "response against model_matrices[name], not model_matrix "
-            "(UX-63)."
+            "response against model_matrices[name], not model_matrix."
         ),
     )
     report: MultiResponseReportModel

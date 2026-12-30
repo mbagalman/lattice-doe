@@ -1349,7 +1349,10 @@ class TestSplitPlotIntegration:
         assert "n_wp" in df.columns
         assert "power" in df.columns
         assert len(df) == 3
-        assert (df["power"] >= 0.0).all() and (df["power"] <= 1.0).all()
+        # The contrast changes A (whole-plot) and B together. With 2 whole plots
+        # the A effect has no error df, so power is undefined, not a number.
+        assert df["n_wp"].iloc[0] == 2 and np.isnan(df["power"].iloc[0])
+        assert df["power"].iloc[1:].between(0.0, 1.0).all()
 
 
 # ---------------------------------------------------------------------------
