@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 
+import json
 import pytest
 
 from lattice_doe.cli import (
@@ -635,3 +636,15 @@ class TestTemplatesLoad:
         cfg.write_text(text, encoding="utf-8")
         out = tmp_path / "quickstart"
         assert main(["--config", str(cfg), "--out", str(out), "--dry-run"]) in (None, 0)
+
+    @pytest.mark.slow
+    def test_glm_binomial_template_reaches_target(self, tmp_path, capsys):
+        """Its effect used to be too small to reach 80% power within max_n."""
+        pytest.importorskip("yaml")
+        main(["--template", "glm-binomial"])
+        cfg = tmp_path / "config.yaml"
+        cfg.write_text(capsys.readouterr().out, encoding="utf-8")
+        out = tmp_path / "quickstart"
+        assert main(["--config", str(cfg), "--out", str(out)]) in (None, 0)
+        report = json.loads((tmp_path / "quickstart_report.json").read_text(encoding="utf-8"))
+        assert report["achieved_power"] >= 0.80

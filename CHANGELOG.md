@@ -26,6 +26,9 @@ below: you may need more whole plots.
 - CLI: the starter files printed by `lattice --template contrast`, `glm-binomial`
   and `glm-poisson` were not valid YAML, so `lattice --config` rejected them. This
   also broke the command-line steps in the Quick Start.
+- CLI: the `glm-binomial` starter file could not reach its power target within the
+  500-run limit. It now compares a control and a treatment group (30% against
+  about 51%), reaches 80% power and uses a smaller candidate set, so it runs faster.
 
 ### Changed
 
