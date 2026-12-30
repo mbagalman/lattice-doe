@@ -621,8 +621,8 @@ factors:
 # Power mode: contrast test  (use r2_target instead for global F-test)
 contrast:
   # Option 1 — scenario-based (recommended; automatically builds L and delta)
-  scenario_a: {{A: low,  B: 5.0}}
-  scenario_b: {{A: high, B: 5.0}}
+  scenario_a: {A: low,  B: 5.0}
+  scenario_b: {A: high, B: 5.0}
   sesoi: 1.0           # smallest effect of interest (response units)
 
   # Option 2 — explicit L matrix and delta vector (advanced users)
@@ -670,8 +670,8 @@ output:
 #   - name: Yield
 #     sigma: 2.0
 #     contrast:
-#       scenario_a: {{A: low,  B: 5.0}}
-#       scenario_b: {{A: high, B: 5.0}}
+#       scenario_a: {A: low,  B: 5.0}
+#       scenario_b: {A: high, B: 5.0}
 #       sesoi: 1.0
 #   - name: Purity
 #     sigma: 0.5
@@ -720,37 +720,37 @@ _TEMPLATE_GLM_BINOMIAL = """\
 # lattice config — GLM binomial/logistic mode
 # Generate with: lattice --template glm-binomial > config.yml
 
-formula: "~ 1 + A + B + A:B"
+formula: "~ 1 + A + B"
 
 factors:
-  A: [low, high]      # categorical: list of levels
-  B: [0.0, 10.0]      # continuous:  [low, high] (two numeric values)
+  A: [control, treatment]  # categorical: list of levels (first alphabetically = reference)
+  B: [0.0, 10.0]           # continuous:  [low, high] (two numeric values)
 
 # Power mode: Wald chi-square for a binomial (logistic) GLM contrast
 family: binomial       # binomial | poisson
 link: logit            # logit (default for binomial) | log
-baseline: 0.30         # baseline response probability p₀  (0 < p₀ < 1)
+baseline: 0.30         # response probability in the control group  (0 < p₀ < 1)
 
 weights: alternative   # use "null" for the older constant-variance calculation
-# reference: [1, 0, 5, 0]  # optional model row, in L column order
+# reference: [1, 0, 5]  # optional model row, in L column order
 contrast:
   # Option 1 — scenario-based (recommended)
-  scenario_a: {{A: low,  B: 5.0}}
-  scenario_b: {{A: high, B: 5.0}}
-  sesoi: 0.15          # smallest effect of interest on the LP scale
+  scenario_a: {A: control,   B: 5.0}
+  scenario_b: {A: treatment, B: 5.0}
+  sesoi: 0.9           # smallest effect of interest, in log-odds (0.9 = 30% rising to about 51%)
 
   # Option 2 — explicit L matrix and delta vector (advanced users)
-  # L: [[0, 0, 1, 0]]
-  # delta: [0.15]
+  # L: [[0, 1, 0]]
+  # delta: [0.9]
 
 alpha: 0.05
 power: 0.80
 
 design:
   auto_candidate: true           # adaptive candidate sizing (recommended)
-  candidate_points: 2000
-  cand_min: 1000
-  cand_max: 10000
+  candidate_points: 200
+  cand_min: 200
+  cand_max: 1000
   starts: 5
   algo: fedorov
   criterion: I
@@ -783,8 +783,8 @@ weights: alternative   # use "null" for the older constant-variance calculation
 # reference: [1, 0, 5, 0]  # optional model row, in L column order
 contrast:
   # Option 1 — scenario-based (recommended)
-  scenario_a: {{A: low,  B: 5.0}}
-  scenario_b: {{A: high, B: 5.0}}
+  scenario_a: {A: low,  B: 5.0}
+  scenario_b: {A: high, B: 5.0}
   sesoi: 0.30          # smallest effect of interest on the LP scale
 
   # Option 2 — explicit L matrix and delta vector (advanced users)

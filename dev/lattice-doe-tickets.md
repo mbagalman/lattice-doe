@@ -9,6 +9,7 @@ estimates. Unmarked proposals remain uncommitted.
 | Group | Tickets and disposition |
 |---|---|
 | 0.2.1 | 003C, 040, 043, 044 and the search warning from PR #24. 045 verified separately. |
+| 0.2.2 | Split-plot df for mixed contrasts, CLI `--out` precedence and the docs revision (PR #25). |
 | Next design work | 014 user candidates, 016 resampling, 017 adequacy, 015 model explanations, 041 split-plot curves |
 | Validation and docs | 006B–D regression and reference fixtures, 023 simulation, 011A hosted API documentation |
 | Deferred | 042 weighted GLM search covers the outstanding search work in 025 and GL-10/11. |

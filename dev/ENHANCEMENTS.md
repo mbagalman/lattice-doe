@@ -575,7 +575,7 @@ checkout A/B test) against `master` at `436a856`. Released as 0.1.2, 0.1.3 and 0
 | ~~RL-10~~ | **P3** | Report tolerance shortfall | TICKET-043 adds a tolerance note across reporting surfaces. Default unchanged (062). | 0.2.1 |
 | ~~RL-11~~ | **P3** | Repeated R² warnings | TICKET-044 emits the approximation warning once per sensitivity call. | 0.2.1 |
 | ~~RL-12~~ | **P3** | Full suite after 0.2.0 | TICKET-045 verified by [run 50824595034](https://github.com/mbagalman/lattice-doe/actions/runs/50824595034) on 2026-12-21. | 0.2.0+ |
-| ~~RL-14~~ | **P2** | Split-plot `df_method="auto"` overstated power for mixed-stratum contrasts | HTC factor at a fixed ETC level got full `df_sp`. New `split_plot_contrast_df` gives Satterthwaite df (floored, capped at `df_sp`) to rows not estimable within whole plots; power and report share it. Checked against a balanced-design Monte Carlo and the textbook formula. Tests: `TestMixedStratumContrastDf`. | Unreleased |
+| ~~RL-14~~ | **P2** | Split-plot `df_method="auto"` overstated power for mixed-stratum contrasts | HTC factor at a fixed ETC level got full `df_sp`. New `split_plot_contrast_df` gives Satterthwaite df (floored, capped at `df_sp`) to rows not estimable within whole plots; power and report share it. Checked against a balanced-design Monte Carlo and the textbook formula. Tests: `TestMixedStratumContrastDf`. | 0.2.2 |
 
 ### Open
 

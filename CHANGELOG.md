@@ -7,16 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] — 2026-12-30
+
+If you have sized a split-plot study with 0.2.1 or earlier, read the first entry
+below: you may need more whole plots.
+
 ### Fixed
 
 - Split-plot power with `df_method="auto"` (the default) was overstated for
   contrasts that mix whole-plot and sub-plot error, such as a hard-to-change
   factor compared at one level of an easy-to-change factor, or scenarios that
-  change both kinds of factor at once. They were tested with
-  the full sub-plot df and now use a Satterthwaite df. Affected studies will
-  report lower power or need more whole plots, so rerun them. Contrasts on
+  change both kinds of factor at once. They were tested with the full sub-plot
+  df and now use a Satterthwaite df. Affected studies can report lower power or
+  need more whole plots, so rerun them. If a design has too few whole plots to
+  test such a contrast, its power is no longer reported. Contrasts on
   hard-to-change factors alone, and effects of easy-to-change factors, are
   unchanged in ordinary designs.
+- CLI: the starter files printed by `lattice --template contrast`, `glm-binomial`
+  and `glm-poisson` were not valid YAML, so `lattice --config` rejected them. This
+  also broke the command-line steps in the Quick Start.
+- CLI: the `glm-binomial` starter file could not reach its power target within the
+  500-run limit. It now compares a control and a treatment group (30% against
+  about 51%), reaches 80% power and uses a smaller candidate set, so it runs faster.
 
 ### Changed
 
@@ -248,6 +260,7 @@ Initial public release of `lattice-doe`.
 - CLI output is forced to UTF-8 on Windows so `lattice --help` and design
   summaries render instead of raising `UnicodeEncodeError` on legacy consoles.
 
+[0.2.2]: https://github.com/mbagalman/lattice-doe/releases/tag/v0.2.2
 [0.2.1]: https://github.com/mbagalman/lattice-doe/releases/tag/v0.2.1
 [0.2.0]: https://github.com/mbagalman/lattice-doe/releases/tag/v0.2.0
 [0.1.3]: https://github.com/mbagalman/lattice-doe/releases/tag/v0.1.3

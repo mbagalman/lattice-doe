@@ -289,7 +289,7 @@ After installing, run a one-line smoke test to confirm the core package and its 
 python -c "import lattice_doe; print(lattice_doe.__version__)"
 ```
 
-This should print the current version string (e.g. `0.2.1`) without errors. If it fails, the most common causes are a missing dependency or a Python version below 3.10.
+This should print the current version string (e.g. `0.2.2`) without errors. If it fails, the most common causes are a missing dependency or a Python version below 3.10.
 
 To confirm the CLI is registered:
 
