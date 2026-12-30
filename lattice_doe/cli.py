@@ -621,8 +621,8 @@ factors:
 # Power mode: contrast test  (use r2_target instead for global F-test)
 contrast:
   # Option 1 — scenario-based (recommended; automatically builds L and delta)
-  scenario_a: {{A: low,  B: 5.0}}
-  scenario_b: {{A: high, B: 5.0}}
+  scenario_a: {A: low,  B: 5.0}
+  scenario_b: {A: high, B: 5.0}
   sesoi: 1.0           # smallest effect of interest (response units)
 
   # Option 2 — explicit L matrix and delta vector (advanced users)
@@ -670,8 +670,8 @@ output:
 #   - name: Yield
 #     sigma: 2.0
 #     contrast:
-#       scenario_a: {{A: low,  B: 5.0}}
-#       scenario_b: {{A: high, B: 5.0}}
+#       scenario_a: {A: low,  B: 5.0}
+#       scenario_b: {A: high, B: 5.0}
 #       sesoi: 1.0
 #   - name: Purity
 #     sigma: 0.5
@@ -735,8 +735,8 @@ weights: alternative   # use "null" for the older constant-variance calculation
 # reference: [1, 0, 5, 0]  # optional model row, in L column order
 contrast:
   # Option 1 — scenario-based (recommended)
-  scenario_a: {{A: low,  B: 5.0}}
-  scenario_b: {{A: high, B: 5.0}}
+  scenario_a: {A: low,  B: 5.0}
+  scenario_b: {A: high, B: 5.0}
   sesoi: 0.15          # smallest effect of interest on the LP scale
 
   # Option 2 — explicit L matrix and delta vector (advanced users)
@@ -783,8 +783,8 @@ weights: alternative   # use "null" for the older constant-variance calculation
 # reference: [1, 0, 5, 0]  # optional model row, in L column order
 contrast:
   # Option 1 — scenario-based (recommended)
-  scenario_a: {{A: low,  B: 5.0}}
-  scenario_b: {{A: high, B: 5.0}}
+  scenario_a: {A: low,  B: 5.0}
+  scenario_b: {A: high, B: 5.0}
   sesoi: 0.30          # smallest effect of interest on the LP scale
 
   # Option 2 — explicit L matrix and delta vector (advanced users)
